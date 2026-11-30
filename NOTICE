@@ -1,0 +1,57 @@
+Bauablauf-Studio 0.1.0 (Beta), technical id bauablauf_4d
+https://github.com/learn-by-making/bauablauf-studio
+© 2026 die Mitwirkenden von learnbymaking.com
+
+This program is free software: you can redistribute it and/or modify it under the terms of
+the GNU General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version (GPL-3.0-or-later, see LICENSE). This
+covers the whole project: bauablauf/, app/, scripts/, blender/ and the Blender add-on with
+everything it bundles under vendor/. There are no additional terms under section 7.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the GNU General Public License for more details.
+
+This project uses the following third-party software. Each keeps its own license.
+
+three.js r170 (https://threejs.org)
+  License: MIT, Copyright © 2010-2024 three.js authors
+  Use: 3D view of Bauablauf-Studio. The module build and OrbitControls are vendored in
+  app/vendor/three/ (with its LICENSE) and inlined into every built Bauablauf-Studio_*.html,
+  which repeats the notice in an HTML comment.
+
+IfcOpenShell (https://ifcopenshell.org)
+  License: LGPL-3.0-or-later
+  Use: reading and writing IFC files, geometry and quantities (bauablauf/, scripts/). It is
+  not bundled; it ships with the Bonsai extension for Blender. The built HTML files contain
+  only data read with it, no IfcOpenShell code.
+
+Blender (https://www.blender.org) and Bonsai (https://bonsaibim.org)
+  License: GPL-2.0-or-later (Blender), GPL-3.0-or-later (Bonsai)
+  Use: runtime environment for the scripts in blender/ (renders, videos, add-on). Neither is
+  bundled.
+
+NumPy (https://numpy.org)
+  License: BSD-3-Clause
+  Use: imported by the analysis, the model helpers and scripts/pruefen.py for array maths. Not bundled; it
+  ships with Blender.
+
+FFmpeg (https://ffmpeg.org)
+  License: LGPL-2.1-or-later (as built into Blender)
+  Use: Blender writes the MP4 films with its built-in FFmpeg. Not bundled. The example film
+  Buerohaus_Kastanienhof_4D_Collage.mp4 (release download) was encoded with it (H.264).
+
+Node.js (https://nodejs.org)
+  License: MIT
+  Use: runs the command-line engine (app/cli.mjs), the tests and helper scripts. Not bundled.
+
+Optional, only for maintainers, not bundled and not needed to use the program:
+
+playwright-core (https://playwright.dev)
+  License: Apache-2.0
+  Use: scripts/browser*.mjs drive an installed Chrome or Edge to check the built app and take
+  screenshots. Installed locally with npm when needed (node_modules/ is not in the repository).
+
+The demo buildings (bauablauf/projekte/), their quantities, bills of quantities and prices are
+fictional and part of this project (GPL-3.0-or-later). Construction standards are only named
+(DIN 276, VOB/C trade numbers such as DIN 18331); no text of a standard is reproduced.

@@ -1,0 +1,29 @@
+{
+  "format": "bauablauf-layout/1",
+  "name": "Bauleitung",
+  "rahmen": "tisch",
+  "fahrplan": {
+    "stationen": ["terminplan", "takt", "kosten", "mengen"],
+    "stil": "pillen",
+    "text": "ti",
+    "kennzahl": true
+  },
+  "bereiche": {
+    "links": [{ "b": "marke", "text": "Bauleitung" }, "projektname", "stand", "tp-sollist"],
+    "rechts": ["fahrplan", { "b": "anleitung", "text": "ti.anleitung" }, { "b": "layoutWechsel", "text": "ti.layout" }],
+    "3d": ["ansicht"],
+    "plan": ["seite"],
+    "menue": ["menue", "tp-austausch"],
+    "faecher": [
+      { "b": "konflikte", "als": "klappe", "offen": true },
+      { "b": "abschnitte", "als": "klappe" },
+      { "b": "kolonnen", "als": "klappe" },
+      { "b": "regeln", "als": "klappe" },
+      { "b": "kalender", "als": "klappe" },
+      { "b": "leistung", "als": "klappe" },
+      { "b": "szenarien", "als": "klappe" },
+      { "b": "filme", "als": "klappe" }
+    ],
+    "zeit": [{ "b": "kennzahlen", "kompakt": true }, "zeitleiste"]
+  }
+}

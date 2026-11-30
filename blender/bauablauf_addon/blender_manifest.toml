@@ -1,0 +1,21 @@
+schema_version = "1.0.0"
+
+id = "bauablauf_4d"
+version = "0.1.0"
+name = "Bauablauf-Studio"
+tagline = "4D construction schedules and films from IFC models, with Bonsai"
+maintainer = "learn-by-making <https://github.com/learn-by-making>"
+type = "add-on"
+
+# The whole project is GPL-3.0-or-later: this add-on and the analysis, app and scripts
+# the release zip bundles under vendor/ (see LICENSE and NOTICE). Third-party parts keep
+# their own licenses (three.js: MIT, vendor/app/vendor/three/LICENSE).
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 die Mitwirkenden von learnbymaking.com"]
+
+tags = ["Scene", "Animation", "Render", "Import-Export"]
+
+blender_version_min = "4.2.0"
+
+[permissions]
+files = "Writes app, analysis, plan IFC and videos next to the IFC"
