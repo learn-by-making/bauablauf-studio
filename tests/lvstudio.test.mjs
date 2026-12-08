@@ -6,7 +6,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { erzeugeKern } from "../app/kern.js";
-import { planen } from "../app/engine.js";
 
 const analyse = JSON.parse(readFileSync(new URL("../demo/analyse/eichenhain.json", import.meta.url), "utf8"));
 const neuerKern = () => erzeugeKern(analyse, { speichern: false });
@@ -79,9 +78,7 @@ test("bauablauf-plan/1: Basisplan je Vorgang (basisStart, basisEnde)", () => {
   const basis = k.zustand.basisplaene[0].vorgaenge;
   for (const v of p.vorgaenge) assert.deepEqual([v.basisStart, v.basisEnde], [basis[v.schluessel].start, basis[v.schluessel].ende]);
   assert.equal(p.basisEnde, Object.values(basis).reduce((m, b) => (b.ende > m ? b.ende : m), ""));
-  // the engine alone (app/cli.mjs with a project file) writes the same
-  const e = planen(analyse, JSON.parse(k.exportProjekt()).zustand);
-  assert.deepEqual(e.vorgaenge.map((v) => v.basisStart), p.vorgaenge.map((v) => v.basisStart));
+  // app/cli.mjs with a project file writes the same: tests/planweg.test.mjs
 });
 
 test("lvstudio-fruehester-beginn/1: Anfang nicht früher als, je Los", () => {

@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { terminieren, erzeugeKalender, abweichung, msProjectXml, msProjectLesen } from "../app/engine.js";
-import { erzeugeKern, PROJEKT_FORMAT } from "../app/kern.js";
+import { erzeugeKern } from "../app/kern.js";
+import { PROJEKT_FORMAT } from "../app/planweg.js";
 
 const analyse = JSON.parse(readFileSync(new URL("../demo/analyse/eichenhain.json", import.meta.url), "utf8"));
 const neuerKern = (opt = {}) => erzeugeKern(analyse, { speichern: false, pfade: { ifc: "C:\\x\\Buerohaus_Eichenhain.ifc" }, ...opt });

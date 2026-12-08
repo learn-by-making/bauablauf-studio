@@ -1,4 +1,4 @@
-Bauablauf-Studio 0.1.0 (Beta), technical id bauablauf_4d
+Bauablauf-Studio 0.2.0 (Beta), technical id bauablauf_4d
 https://github.com/learn-by-making/bauablauf-studio
 © 2026 die Mitwirkenden von learnbymaking.com
 
@@ -20,9 +20,25 @@ three.js r170 (https://threejs.org)
   app/vendor/three/ (with its LICENSE) and inlined into every built Bauablauf-Studio_*.html,
   which repeats the notice in an HTML comment.
 
+Inter 4.1 (https://rsms.me/inter, https://github.com/rsms/inter)
+  License: SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors
+  Use: the typeface of Bauablauf-Studio. InterVariable.woff2 is vendored in app/vendor/inter/
+  (with its LICENSE.txt) and inlined into every built Bauablauf-Studio_*.html, which repeats the
+  notice in an HTML comment. The font is not modified.
+
+IBM Plex Sans Condensed, font version 3.001 (npm package @ibm/plex-sans-condensed 3.0.0), and
+IBM Plex Mono, font version 2.005 (npm package @ibm/plex-mono 2.5.0) (https://github.com/IBM/plex)
+  License: SIL Open Font License 1.1, Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+  Use: the typefaces of the skin Architekt. The Latin-1 subsets of Sans Condensed Regular, SemiBold
+  and Bold and of Mono Regular and SemiBold (woff2, from the official npm packages
+  named above) are vendored in app/vendor/plex/ (with its
+  LICENSE.txt) and inlined into every built Bauablauf-Studio_*.html, which repeats the notice in an
+  HTML comment. The fonts are not modified.
+
 IfcOpenShell (https://ifcopenshell.org)
   License: LGPL-3.0-or-later
-  Use: reading and writing IFC files, geometry and quantities (bauablauf/, scripts/). It is
+  Use: reading and writing IFC files, geometry and quantities (bauablauf/, scripts/), with its
+  module ifc5d for the base quantities (https://github.com/IfcOpenShell/IfcOpenShell). It is
   not bundled; it ships with the Bonsai extension for Blender. The built HTML files contain
   only data read with it, no IfcOpenShell code.
 

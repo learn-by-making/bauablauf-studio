@@ -2,7 +2,7 @@
 """Headless test of the Bauablauf-Studio add-on: buttons through the real background jobs.
 
     blender -b --python blender/tests/test_addon.py -- MODEL.ifc WORK_DIR [--installiert] [--plan]
-                                                       [--render=gesamt,schnitt,geschoss,video,alle]
+                                                       [--render=gesamt,schnitt,geschoss,fokus,fokus-falsch,video,alle,gewerk]
     blender -b --factory-startup --python blender/tests/test_addon.py -- MODEL.ifc WORK_DIR --ohne-bonsai
 
 MODEL.ifc is copied to WORK_DIR, so every output (analysis, app, plan IFC, renders) lands
@@ -146,6 +146,14 @@ def main():
     pruefe(f is not None and addon.umgebung.ifc_pfad(bpy.context) == ifc, f"Bonsai-Projekt: {ifc.name}")
     e = bpy.context.scene.bauablauf
     pruefe(len(addon.umgebung.geschosse(bpy.context)) > 0, f"Geschosse: {addon.umgebung.geschosse(bpy.context)}")
+    text = panel_text(addon)
+    pruefe("<farbe: 'GRUEN'>" in text, "Film: Auswahl „Farbe im Bau“, Vorgabe Grün")
+    pruefe("Open IFC Project" not in text, "aus Bonsai: kein Hinweis zur Ansicht")
+    e.quelle, e.ifc_datei = "DATEI", str(ifc)
+    hinweis = bpy.app.translations.pgettext_iface("Zur Ansicht das IFC in Bonsai öffnen: File › Open IFC Project")  # English UI: translated
+    pruefe(f"(INFO) {hinweis}" in " ".join(panel_text(addon).split()),
+           "Datei wählen: Hinweis, wie man das IFC ansieht")
+    e.quelle = "BONSAI"
 
     print("== Modell analysieren")
     pruefe(bpy.ops.bauablauf.analysieren() == {"FINISHED"}, "Knopf gestartet")
@@ -155,6 +163,11 @@ def main():
     if pruefe(a.status == "fertig" and z and z["elemente"] > 0, "Zusammenfassung gefüllt"):
         print(f"  {z['elemente']} Bauteile, {z['geschosse']} Geschosse, {z['gewerke']} Gewerke, "
               f"KG {z['mit_kg']}/{z['elemente']}, Gebäude {z['gebaeude']}")
+
+    namen = addon.auftraege.zusammenfassen({"geschosse": [
+        {"gebaeude": "Haus", "name": "EG", "hoehe": 0.0}, {"gebaeude": "Haus", "name": "OG", "hoehe": 3.0},
+        {"gebaeude": "Nebenhaus", "name": "EG", "hoehe": 0.0}]}, "x.ifc")["geschoss_namen"]
+    pruefe(namen == ["Haus/EG", "Nebenhaus/EG", "OG"], f"Geschossnamen für --geschoss wie im Film (ist {namen})")
 
     print("== Bauablauf-Studio öffnen")
     pruefe(bpy.ops.bauablauf.app_bauen() == {"FINISHED"}, "Knopf gestartet")
@@ -189,6 +202,8 @@ def main():
         print(f"== 4D-Film rendern: {art}" + (" (Videos + Collage)" if art == "alle" else " (Video)" if art == "video" else " (Standbilder)"))
         e.video = False
         e.fpw = 10
+        e.fokus = ""
+        e.farbe = "GEWERK" if art == "gewerk" else "GRUEN"
         if art == "video":
             e.ansicht = "GESAMT"
             e.video = True
@@ -201,6 +216,16 @@ def main():
             e.geschoss = addon.umgebung.geschosse(bpy.context)[0]
         elif art == "schnitt":
             e.ansicht = "SCHNITT"
+        elif art in ("fokus", "fokus-falsch"):
+            e.ansicht = "GESAMT"
+            import bonsai.tool as tool
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+            from bauablauf.zugehoerigkeit import Zugehoerigkeit
+            abschnitte = Zugehoerigkeit(tool.Ifc.get()).abschnitte()
+            if art == "fokus" and not pruefe(abschnitte, "das Modell hat Bauabschnitte"):
+                continue
+            e.fokus = abschnitte[0] if art == "fokus" else "BA9"
+            print(f"  Fokus: {e.fokus}")
         else:
             e.ansicht = "GESAMT"
         e.render_ordner = str(WORK / "render")
@@ -215,8 +240,19 @@ def main():
                 verlauf.append(round(a.fortschritt, 2))
             time.sleep(0.5)
         print(f"  render: {a.status} nach {time.time() - t0:.0f} s, Fortschritt {verlauf} {a.meldung}")
+        mit_farbe = [s for s in a.schritte if "--farbe=gewerk" in s.befehl]
+        if art == "gewerk":
+            log = Path(a.log).read_text(encoding="utf-8", errors="replace") if a.log else ""
+            pruefe(len(mit_farbe) == len(a.schritte) and "Legende:" in log and "Farbe je Gewerk:" in log,
+                   "Farbe Gewerk: --farbe=gewerk bis zu render_4d.py durchgereicht, Legende im Bild")
+        else:
+            pruefe(not mit_farbe, "Farbe Grün: render_4d.py ohne --farbe")
         if a.status != "fertig":
             print(addon.auftraege.log_ende(a, 30))
+        if art == "fokus-falsch":
+            pruefe(a.status != "fertig" and "unbekannter Bauabschnitt" in a.meldung,
+                   f"falscher Fokus: verständliche Meldung (ist {a.meldung!r})")
+            continue
         if art == "video":
             pruefe(a.status == "fertig" and any((WORK / "render").glob("*_4D.mp4")), "Video geschrieben")
         elif art == "alle":

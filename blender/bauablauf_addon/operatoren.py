@@ -196,6 +196,8 @@ class BAUABLAUF_OT_film_rendern(_Laeuft, bpy.types.Operator):
         out.parent.mkdir(parents=True, exist_ok=True)
         skript = root / "blender" / "render_4d.py"
         basis = [f"--fpw={e.fpw}", f"--wachsen={WACHSEN[e.wachsen]}"]
+        if e.farbe == "GEWERK":
+            basis.append("--farbe=gewerk")
         if e.fokus.strip():
             basis.append(f"--fokus={e.fokus.strip()}")
         stem = ifc.stem if not e.fokus.strip() else f"{ifc.stem}_{e.fokus.strip()}"

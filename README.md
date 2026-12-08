@@ -1,6 +1,6 @@
 # Bauablauf-Studio
 
-**Version 0.1.0 (Beta)** · GPL-3.0-or-later · a free spare-time project of
+**Version 0.2.0 (Beta)** · GPL-3.0-or-later · a free spare-time project of
 [learn-by-making](https://github.com/learn-by-making)
 
 Construction schedule (4D) and cost over time (5D) from an open IFC model. Bauablauf-Studio
@@ -29,12 +29,12 @@ It has three parts:
 ## Try it
 
 A short guide in German, with installation and the first steps: [`ANLEITUNG.md`](ANLEITUNG.md).
-What is new and what is missing: [`release/RELEASE-NOTES-0.1.0.md`](release/RELEASE-NOTES-0.1.0.md).
+What is new and what is missing: [`release/RELEASE-NOTES-0.2.0.md`](release/RELEASE-NOTES-0.2.0.md).
 
 | You want to | Take from the release downloads | Needs |
 |---|---|---|
 | look at the app with a full example | `Bauablauf-Studio_Buerohaus_Ziegelhof.html`, then *Projekt öffnen* › `Buerohaus_Ziegelhof_Stand_Monat_4.bauablauf.json` | a current browser (Chrome, Edge, Firefox); no installation, no internet |
-| work in Blender | `bauablauf_4d-0.1.0.zip` (*Install from Disk*) and your own IFC or `Buerohaus_Ziegelhof.ifc` | Blender with the Bonsai extension; **tested only with Blender 5.1.1 and Bonsai 0.9.0** on Windows |
+| work in Blender | `bauablauf_4d-0.2.0.zip` (*Install from Disk*) and your own IFC or `Buerohaus_Ziegelhof.ifc` | Blender with the Bonsai extension; **tested only with Blender 5.1.1 and Bonsai 0.9.0** on Windows |
 | see a 4D film | `Buerohaus_Kastanienhof_4D_Collage.mp4` | a video player |
 | use your own model on the command line | this repository | Blender with Bonsai (it brings IfcOpenShell) and Node.js 20+, see [Run it](#run-it) |
 
@@ -47,8 +47,8 @@ What is new and what is missing: [`release/RELEASE-NOTES-0.1.0.md`](release/RELE
 | In the release | the **full demo app**, the IFC and the project file *Stand Monat 4* (model schedule with baseline, actuals and payments up to the status date 25 Jun 2027) | the **example film** (collage of whole building, section model and every storey, 66 s) and a screenshot of the app |
 | Code | `bauablauf/projekte/ziegelhof/` | `bauablauf/projekte/hofhaus/` (working name of the module) |
 
-The older, smaller demo models (`werkhof`, `praxishaus`, `eichenhain`, `buerohaus`,
-`kulturcampus` in `bauablauf/projekte/`) still build with `scripts/alles.ps1`. They are kept as
+The older, smaller demo models (`werkhof`, `praxishaus`, `eichenhain`, `buerohaus`
+in `bauablauf/projekte/`) still build with `scripts/alles.ps1`. They are kept as
 test models; their descriptions are in the module docstrings.
 
 ## What each demo produces (`demo/<projekt>/`)
@@ -97,6 +97,19 @@ From that it proposes:
   - The recommendation aims at a takt area of about 550 m² per section and storey.
   - For that Bürohaus it recommends quarters, the same as the hand-made plan.
 
+Which storey, building, assembly and construction section an element belongs to is answered
+in one place, `bauablauf/zugehoerigkeit.py` (only ifcopenshell, no Blender). The analysis, the
+check report, the room list and the 4D film all ask it, so they agree. Trade, cost group and
+building element type (catalogue row with its Vergabeeinheit) come from one call per building,
+`bauablauf/einordnung.py`.
+
+The work steps and trades stand once, in `bauablauf/gewerke.py` (standard library only): per work
+step its name, group (Rohbau, Hülle, TGA, Innenausbau), predecessors and trade colour, for the 17
+trades of today also the output rates per unit and the fallback row of the catalogue. The analysis
+and the catalogue take their lists from it, the analysis JSON carries the colours, and
+`python scripts/gewerke_js.py` writes the same data as `app/gewerke.js` for the app (a test reports
+a stale file). The trade colour is fixed per work step; the takt plan, the line-of-balance chart, the crew load, the 3D view and the film use it, and a project may set its own in the settings.
+
 **2. Schedule engine** (`app/engine.js`, also as `node app/cli.mjs`)
 
 A schedule from the 3D model alone:
@@ -124,17 +137,27 @@ Older demo Bürohaus (Kanalbogen), model only:
 
 **3. Bauablauf-Studio** (`scripts/app_bauen.py` → one HTML file, opens by double-click; built-in guide under **Anleitung**)
 
-Architecture, the core API and how to make a custom layout: [`app/README.md`](app/README.md).
+Architecture and the core API: [`app/README.md`](app/README.md).
 
-- **Layouts** to choose from at start, light or dark; every layout reaches every function:
-  - **Stapel** and **Reiter**, after LV Studio V2
-  - **4D-Planungstisch** and **4D-Präsentation**
-  - the test layout **Schlicht**, and **your own layouts**: made in the **layout designer**
-    (live preview, movable toolbars, own grid, colours, font, palette, square or round corners)
-    and saved as `*.bauablauf-layout.json`
-  - a house design (`studio-gestaltung/1`, the same file LV-Studio reads) for all layouts
-- **Tips:** a short tip when pointing at a step or building block, and a small window on the
-  first visit of each step; switched off or shown again under **Einstellungen** in the menu
+- **One layout, Standard**, after the LV-Studio design system, light or dark (remembered),
+  compact, square, the font Inter embedded (works offline); three more **skins** change
+  how it looks (settings › Darstellung, remembered, `#skin=` in the link), each light and dark:
+  *System OS* (system font, rounded), *System MS* (its system font, rounded, accent bars) and
+  *Architekt* (square, hairlines, IBM Plex Sans Condensed and Mono, embedded):
+  - a dark **top bar**: ☰ menu (open project, save as, save a Zwischenstand, language, settings, guide, about), the
+    **stations** *Modell · Bauabschnitte · Terminplan · Takt · Mengen · Kosten · Filme* as tabs, each
+    but *Filme* with one key figure; on the right undo/redo, save, presentation, light/dark, full screen
+  - the station as **windows** on a light ground; each main window has its tools in one
+    22 px head and a full-screen button
+  - **bars** left (model outline: building › storeys › sections, scenarios, files of the session;
+    the logo) and right (properties of the selected element or task, notes: model check and
+    conflicts, guide, settings: skin, own logo, trade colours); a symbol opens its window, a lock stacks the next one below
+  - a dark **status bar**: project, cut-off date, trades at work; on the right the key figures
+  - a **presentation mode** (button in the top bar, `Esc` back): the 3D as a stage with a big date,
+    legend, views, colour, play and the trade timeline
+  - **Ctrl+Z / Ctrl+Y / Ctrl+S / Ctrl+Shift+S** (undo, redo, save, Zwischenstand) work on every station
+- **Tips:** a short tip when pointing at a station or building block, and a small window on the
+  first visit of each station; switched off or shown again at the end of the guide (**Anleitung**)
 - **Schedule like MS Project:**
   - outline table, Gantt with critical path, total float, baseline, progress and link arrows
   - edit in cells: duration, "Anfang nicht früher als", predecessors such as `12;15AA+2 T`, % complete
@@ -157,7 +180,8 @@ Architecture, the core API and how to make a custom layout: [`app/README.md`](ap
   CSV tables: cost tracking per item, task, lot, trade, cost group, cash flow per week, progress
   report (Leistungsmeldung) with lot and item for LV-Studio
 - **Takt planning:** the trade sequence as rules for all sections at once (lags in working or
-  calendar days, e.g. screed → floor 21 days drying), line-of-balance chart, crew load per week,
+  calendar days, e.g. screed → floor 21 days drying), takt plan (a box per takt area and week in the
+  trade colour, the trades as a stair through the building) and line-of-balance chart, crew load per week,
   conflict check (same spot at the same time, lag not kept, crew double-booked — it only reports)
 - **Scenarios** side by side (end, crews, peak load, cost curve) and **automatic variation** of
   sections and crews with a proposal
@@ -169,8 +193,15 @@ Architecture, the core API and how to make a custom layout: [`app/README.md`](ap
 - **Linked views:** selecting something in one view selects it in all the others.
 - **Views:** whole building, cutaway (façade south/east open), every storey as a plan cut, and a
   collage of all of them. Suspended ceilings and glass are see-through, as in the Blender renders.
-- **Drawing construction sections:** **✎ Schnittlinien zeichnen** shows the ground-floor plan from above.
-  - Click sets a line (vertical or horizontal, key R toggles); drag moves it; right click deletes it.
+- **Drawing construction sections:** **✎ Schnittlinien zeichnen** shows the plan of the lowest storey from above.
+  - Click sets a line (vertical or horizontal, key R toggles); drag moves it.
+  - Click on a line picks it (highlighted); Del or **Linie löschen** deletes it; a right click on a line
+    deletes it at once. A line is hit where it is drawn in the picture, also its stroke above the roof.
+  - Ctrl+Z or ↶ takes back exactly the last line, while drawing and after **Fertig**; entering the
+    drawing mode is no undo step.
+  - Right drag turns the view, the wheel zooms, the middle button or Shift + right drag pans;
+    **Draufsicht** looks straight down again. New lines lie where the pointer's ray meets the floor of the
+    drawing view (each building's lowest storey, where the line's bottom stroke is drawn).
   - Lines snap to 0.5 m.
   - Several lines form a grid of sections, numbered in a snake so the takt never jumps back.
   - Feedback while drawing: number of sections, walls/columns cut per storey, and the resulting duration.
@@ -180,7 +211,7 @@ Architecture, the core API and how to make a custom layout: [`app/README.md`](ap
   - *Blender render job* downloads the plan and a `.bat`. A double click writes the plan into the IFC and
     renders the same views with Bonsai, collage included.
 - **3D view and Gantt:** linked through a time slider and play button.
-  - Colour by status, construction section or trade group.
+  - Colour by status, construction section, trade group or trade (the trade colour, as in the line-of-balance chart).
   - Walls grow.
   - Clicking the Gantt jumps to that date.
 - **Construction sections:** pick per building, with ★ for the recommendation.
@@ -193,19 +224,29 @@ Architecture, the core API and how to make a custom layout: [`app/README.md`](ap
   closures as date ranges, e.g. Christmas to New Year. Holidays and closures are shaded in the
   Gantt and written into the MS Project XML as calendar exceptions.
 - **Project file:** **Projekt speichern** (Ctrl+S) downloads the whole working state as
-  `*.bauablauf.json` (format `bauablauf-projekt/2`: sections, takt, crews, start, task changes,
+  `*.bauablauf.json` (format `bauablauf-projekt/3`: sections, takt, crews, start, task changes, trade colours,
   actuals and status date, baselines, own columns and column sets, rules, prices, actual costs,
-  scenarios, output rates, calendar; files of `/1` are migrated); **Projekt öffnen** reads it back, undoable, and warns when the file belongs
-  to another model. Nothing is sent over the network.
-- **Language:** German and English (`DE | EN` in every layout, or `#sprache=en`). Names from
+  scenarios, output rates, calendar, the Zwischenstand number; files of `/1` and `/2` are read too); **Projekt öffnen** reads it back, undoable, and warns when the file belongs
+  to another model. **Zwischenstand speichern** (☰, Ctrl+Shift+S) downloads a numbered copy as a backup,
+  `<file> Stand 03 2026-12-07.bauablauf.json`; the number counts on in the project file, the working
+  file keeps its name. Opening any project file makes its name the one **Projekt speichern** uses from then on (for a
+  Zwischenstand without „Stand NN date“, so saving writes the working file again); **Projekt speichern unter …** still
+  proposes the model's name. Nothing is sent over the network.
+- **Language:** German and English (`DE | EN` in the ☰ menu, or `#sprache=en`). Names from
   the model (trades, storeys) stay German.
-- **Scenarios:** "Szenario merken" keeps scenarios in a comparison table; clicking
+- **Scenarios:** "Szenario merken" (left bar) keeps scenarios in a comparison table; clicking
   one restores it.
 - **Export:** MS Project XML (ProjectLibre, GanttProject, MS Project) and the plan
   as JSON.
 - **Back into the model:** `scripts/plan_ins_ifc.py` writes the JSON into the IFC.
   From there Bonsai shows it and `render_4d.py` makes the video.
-- **Deep links:** `…html#t=0.45&farbe=abschnitt`.
+- **The film's rules:** when an element appears, which pieces a split slab becomes, how the
+  elements of a task grow, what the cutaway and a storey section hide, what the camera frames and the
+  colour of an element under construction with `--farbe=gewerk` (its task's trade colour) are decided in
+  `bauablauf/filmplan.py` (only ifcopenshell, no Blender; tested with boxes given by
+  hand in `tests/test_filmplan.py`). `render_4d.py` does the Blender work: meshes, cuts, keyframes,
+  camera and rendering.
+- **Deep links:** `…html#t=0.45&farbe=abschnitt` (colour modes `status`, `abschnitt`, `gruppe`, `gewerk`, `sollist`).
 - **Offline:** everything is in the file, three.js included (vendored in `app/vendor/three/`,
   MIT). No internet connection is needed.
 
@@ -222,12 +263,14 @@ $blender = "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe"
 & $blender -b --python scripts\erzeugen.py -- praxishaus                 # IFC, GAEB, CSV, report, room list
 & $blender -b --python blender\render_4d.py -- MODEL.ifc OUT\ --fpw=40    # video
 #   --schnitt  --geschoss=1OG  --fokus=BA2  --wachsen=IfcWall,IfcColumn  --stills  --daten=2027-05-01,...
+#   --farbe=gewerk   (elements under construction in their trade colour, with a legend; default: green)
 
 # any IFC: analysis, schedule, app, back into the IFC
 & $blender -b --python scripts\analyse.py -- MODEL.ifc analyse.json
 node app\cli.mjs analyse.json plan.json --optionen=Bürohaus=q --kolonnen="Trockenbau=3"
 #   --land=BY|keins  --frei=2027-12-23..2028-01-02  --leistung="Trockenbau.m²=60"  --projekt=x.bauablauf.json
 node --test (Get-ChildItem tests -Filter *.test.mjs).FullName  # engine and core tests (they need the generated demos: demo/analyse/eichenhain.json, ziegelhof.json and demo/ziegelhof/)
+.\scripts\python_tests.ps1                       # all tests\test_*.py, each in a background Blender; stops at the first failure (alles.ps1 runs it first)
 & $blender -b --python scripts\app_bauen.py -- MODEL.ifc Studio.html
 & $blender -b --python scripts\plan_ins_ifc.py -- MODEL.ifc plan.json MODEL_mit_Plan.ifc
 python scripts\tabellen.py projekt.bauablauf.json tabellen\ [--sprache=en] [--ifc=MODEL.ifc]  # cost/progress CSV
@@ -255,7 +298,7 @@ Without Bonsai the panel shows a note and the buttons do nothing.
 | **Bauablauf-Studio öffnen** | `scripts/app_bauen.py`; writes the app next to the IFC and opens it in the browser |
 | **Tabellen exportieren** | `scripts/tabellen.py`: cost tracking, cash flow and progress report as CSV from a project file or "Plan + Kosten (JSON)", without LV-Studio |
 | **Plan übernehmen** | writes a plan exported from the app into `<model>_mit_Plan.ifc` (or the original) with `scripts/plan_ins_ifc.py`; **In Bonsai laden** opens it, so Bonsai shows the new schedule |
-| **4D-Film rendern** | `blender/render_4d.py`: whole building, cutaway, one storey, or all plus collage; growing elements, frames per week, video or stills, output folder; **Ordner öffnen** when done |
+| **4D-Film rendern** | `blender/render_4d.py`: whole building, cutaway, one storey, or all plus collage; growing elements, colour during construction (green or by trade), frames per week, video or stills, output folder; **Ordner öffnen** when done |
 
 Each button runs the script in a separate background Blender (`blender -b`), with a progress
 bar and a cancel button, so Blender stays usable and the open scene is not changed. The jobs read

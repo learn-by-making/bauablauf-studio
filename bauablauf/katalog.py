@@ -1,7 +1,7 @@
 """Catalogue: for every Vergabeeinheit (trade of VOB/C) the building element types, and the
 rule that finds each type in an IFC without a bill of quantities.
 
-Data only; `bauablauf.analyse.art_von` applies the rules.
+Data only; `bauablauf.einordnung.art_von` applies the rules.
 
 One row (`ARTEN`) per building element type:
 - `id`       stable id, e.g. "putz.innen" (stored in the analysis as `art`)
@@ -11,7 +11,7 @@ One row (`ARTEN`) per building element type:
              both with their condition. Documentation only: the element's own `kg` still comes
              from `einordnen` (its cost group logic is unchanged).
 - `einheit`  unit of the main quantity the analysis measures for this type
-- `stufe`    work step for sequencing (see STUFEN)
+- `stufe`    work step for sequencing (see STUFEN, from `bauablauf/gewerke.py`)
 - `leistung` default output per crew and working day in `einheit` (demo assumption)
              Rates of a crew of 2–3 people.
 - `regel`    how to find it (all given conditions must hold):
@@ -27,8 +27,11 @@ One row (`ARTEN`) per building element type:
   An element no row matches gets the fallback row of its trade (ERSATZ), confidence low.
 
 Rows, rates and Vergabeeinheiten marked ANNAHME were set from memory or as demo values:
-they are to be checked and corrected.
+they are to be checked and corrected. The work steps, the 17 trades of today and their fallback rows come from
+`bauablauf/gewerke.py`.
 """
+
+from bauablauf import gewerke
 
 # --- Vergabeeinheiten: key → (ATV, name) ------------------------------------------------
 # ATV numbers of VOB/C as of 2019/2023, written from memory. ANNAHME where the split of one
@@ -86,50 +89,12 @@ def ve_text(schluessel: str) -> str:
 
 
 # --- Work steps: (name, predecessors on the same section and storey) --------------------
-# The 17 trades of today keep their names and predecessors (app/engine.js NACH), so stored
-# rules and rates still apply. New steps and every predecessor added to an old step are
-# ANNAHME: to be confirmed.
-STUFEN = [
-    ("Erdarbeiten", []),                                                      # ANNAHME new
-    ("Gründung", ["Erdarbeiten"]),                                            # ANNAHME + Erdarbeiten
-    ("Rohbau Wände und Stützen", ["Gründung"]),
-    ("Rohbau Decken", ["Rohbau Wände und Stützen"]),
-    ("Abdichtung (Bauwerk)", ["Rohbau Wände und Stützen"]),                   # ANNAHME new
-    ("Verfüllung", ["Abdichtung (Bauwerk)"]),                                 # ANNAHME new
-    ("Mauerwerk (nichttragend)", ["Rohbau Wände und Stützen", "Rohbau Decken"]),  # ANNAHME new
-    ("Dach", ["Rohbau Decken"]),
-    ("Dachabdichtung", ["Rohbau Decken", "Dach"]),                            # ANNAHME new
-    ("Dachbegrünung", ["Dachabdichtung"]),                                    # ANNAHME new
-    ("Fassade und Fenster", ["Rohbau Decken", "Mauerwerk (nichttragend)"]),  # ANNAHME + Mauerwerk
-    ("Klempner", ["Dachabdichtung", "Fassade und Fenster"]),                  # ANNAHME new
-    ("WDVS / Außenputz", ["Fassade und Fenster"]),                            # ANNAHME new
-    ("Fassadenbekleidung", ["Fassade und Fenster"]),
-    ("Sonnenschutz", ["WDVS / Außenputz", "Fassadenbekleidung"]),             # ANNAHME new
-    ("Lüftung", ["Fassade und Fenster"]),
-    ("Heizung/Sanitär Rohinstallation", ["Fassade und Fenster"]),
-    ("Elektro Rohinstallation", ["Fassade und Fenster"]),
-    ("Aufzug", ["Fassade und Fenster", "Elektro Rohinstallation"]),           # ANNAHME new
-    ("Innenputz", ["Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation"]),  # ANNAHME new
-    ("Trockenbau", ["Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation"]),
-    ("Estrich", ["Trockenbau", "Innenputz", "Abdichtung (Bauwerk)"]),         # ANNAHME + Innenputz, Abdichtung
-    ("Fliesen", ["Estrich"]),
-    ("Unterdecken", ["Estrich"]),
-    ("Betonwerkstein", ["Estrich"]),                                          # ANNAHME new
-    ("Metallbau (Geländer)", ["Betonwerkstein"]),                             # ANNAHME new
-    ("Maler", ["Unterdecken", "Fliesen", "Trockenbau", "Innenputz"]),           # + Innenputz (T7, drying gap)
-    ("Glastrennwände", ["Maler"]),                                            # ANNAHME new
-    ("Bodenbelag", ["Maler", "Estrich"]),                                     # + Estrich (T7, drying gap)
-    ("Innentüren", ["Bodenbelag"]),
-    ("Einbauten", ["Bodenbelag", "Maler"]),                                   # ANNAHME new
-    ("Haustechnik Endmontage", ["Maler"]),
-    ("Außenanlagen", ["Sonnenschutz", "Klempner"]),                           # ANNAHME new: after the façade and the roof edge (scaffold gone)
-]
-ALTE_STUFEN = ("Gründung", "Rohbau Wände und Stützen", "Rohbau Decken", "Dach", "Fassade und Fenster",
-               "Fassadenbekleidung", "Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation",
-               "Trockenbau", "Estrich", "Fliesen", "Unterdecken", "Maler", "Bodenbelag", "Innentüren",
-               "Haustechnik Endmontage")
+# From the one list (bauablauf/gewerke.py, with the ANNAHME marks). The 17 trades of today keep their
+# names and predecessors, so stored rules and rates still apply.
+STUFEN = [(s.name, list(s.nach)) for s in gewerke.STUFEN]
+ALTE_STUFEN = tuple(s.name for s in gewerke.STUFEN if s.gewerk)
 
-# --- Words (German, English, Dutch, French, as STICHWORTE in analyse.py) ----------------
+# --- Words (German, English, Dutch, French, as STICHWORTE in einordnung.py) ----------------
 FERTIGTEIL = r"fertigteil|precast|prefab|préfabriqu|geprefabriceerd|\bft-"
 MAUERWERK = (r"mauerwerk|masonry|metsel|kalksand|\bks\b|ziegel|brick|baksteen|\bcmu\b|porenbeton|gasbeton|poroton|"
              r"hochlochziegel|parpaing|brique|kalkzandsteen|\bblock")
@@ -299,10 +264,10 @@ ARTEN = [
     _art("putz.aussen", "putz", "Außenputz", "335", "m²", "WDVS / Außenputz", 40,  # ANNAHME
          klassen=("IfcCovering",), worte=r"außenputz|aussenputz|fassadenputz|exterior render|buitenpleister|enduit extérieur",
          ohne=WDVS + "|" + PUTZRAUM),
-    _art("putz.innen", "putz", "Innenputz", "345 (Innenwand) / 336 (Innenseite Außenwand)", "m²", "Innenputz", 35,  # rate as termine.py (T7)
+    _art("putz.innen", "putz", "Innenputz", "345 (Innenwand) / 336 (Innenseite Außenwand)", "m²", "Innenputz", 35,  # rate as termine.py
          klassen=("IfcCovering",), worte=r"putz|plaster(?!board)|pleister|enduit|kalkgips|gipsputz",
          ohne=WDVS + r"|außenputz|aussenputz|oberputz|sockelputz|laibung|" + PUTZRAUM),
-    _art("putz.decke", "putz", "Deckenputz", "354", "m²", "Innenputz", 35,  # rate as termine.py (T7)
+    _art("putz.decke", "putz", "Deckenputz", "354", "m²", "Innenputz", 35,  # rate as termine.py
          klassen=("IfcCovering",), typen=("CEILING",), worte=r"putz|plaster(?!board)|pleister|enduit",
          ohne=WDVS + r"|abgehängt|suspended|" + PUTZRAUM),
     _art("fassade_fertigteil.platte", "fassade_fertigteil", "Betonfertigteile vor der Fassade (Brüstungsbänder)", "335", "m²",
@@ -315,28 +280,28 @@ ARTEN = [
          ohne=FERTIGTEIL + "|" + WDVS),
     # ---------------------------------------------------------------- Trockenbau
     _art("trockenbau.vorwand", "trockenbau", "Installationswände, Vorsatzschalen, Schachtbekleidungen",
-         "345 (Bekleidung) / 342 (frei stehend)", "m²", "Trockenbau", 25,  # rate as termine.py (T7)
+         "345 (Bekleidung) / 342 (frei stehend)", "m²", "Trockenbau", 25,  # rate as termine.py
          klassen=("IfcWall", "IfcCovering"), worte=r"vorwand|vorsatzschale|installationswand|schachtbekleidung|lining|"
                                                    r"voorzetwand|doublage", ohne=FLIESE, gewerke=("Trockenbau",)),
-    _art("trockenbau.wand", "trockenbau", "Ständerwände (Flur- und Trennwände)", "342", "m²", "Trockenbau", 25,  # rate as termine.py (T7)
+    _art("trockenbau.wand", "trockenbau", "Ständerwände (Flur- und Trennwände)", "342", "m²", "Trockenbau", 25,  # rate as termine.py
          klassen=("IfcWall",), gewerke=("Trockenbau",)),
-    _art("trockenbau.segel", "trockenbau", "Akustiksegel", "354", "m²", "Unterdecken", 30,  # rate as termine.py (T7)
+    _art("trockenbau.segel", "trockenbau", "Akustiksegel", "354", "m²", "Unterdecken", 30,  # rate as termine.py
          klassen=("IfcCovering",), worte=r"akustiksegel|\bsegel\b|baffle|acoustic (island|panel)|eiland|îlot"),
-    _art("trockenbau.unterdecke", "trockenbau", "Abgehängte Unterdecken", "354", "m²", "Unterdecken", 30,  # rate as termine.py (T7)
+    _art("trockenbau.unterdecke", "trockenbau", "Abgehängte Unterdecken", "354", "m²", "Unterdecken", 30,  # rate as termine.py
          klassen=("IfcCovering",), gewerke=("Unterdecken",)),
     # ---------------------------------------------------------------- Estrich, Beläge
-    _art("estrich.estrich", "estrich", "Estrich (schwimmend, Verbund)", "353 / 324 (auf der Bodenplatte)", "m²", "Estrich", 90,  # rate as termine.py (T7)
+    _art("estrich.estrich", "estrich", "Estrich (schwimmend, Verbund)", "353 / 324 (auf der Bodenplatte)", "m²", "Estrich", 90,  # rate as termine.py
          klassen=("IfcCovering", "IfcSlab"), worte=r"estrich|screed|dekvloer|chape|anhydrit|fußbodenaufbau|bodenaufbau",
          ohne=r"beschichtung|epoxid|coating"),
-    _art("estrich.daemmung", "estrich", "Trittschall- und Wärmedämmung unter dem Estrich", "353 / 324", "m²", "Estrich", 90,  # rate as termine.py (T7)
+    _art("estrich.daemmung", "estrich", "Trittschall- und Wärmedämmung unter dem Estrich", "353 / 324", "m²", "Estrich", 90,  # rate as termine.py
          klassen=("IfcCovering",), typen=("INSULATION",), gewerke=("Estrich",)),
-    _art("gussasphalt", "gussasphalt", "Gussasphaltestrich", "353 / 324", "m²", "Estrich", 90,  # rate as termine.py (T7)
+    _art("gussasphalt", "gussasphalt", "Gussasphaltestrich", "353 / 324", "m²", "Estrich", 90,  # rate as termine.py
          klassen=("IfcCovering", "IfcSlab"), worte=r"gussasphalt|mastic asphalt|gietasfalt|asphalte coulé"),
-    _art("fliesen.wand", "fliesen", "Wandfliesen", "345 (Innenwand) / 336 (Innenseite Außenwand)", "m²", "Fliesen", 20,  # rate as termine.py (T7)
+    _art("fliesen.wand", "fliesen", "Wandfliesen", "345 (Innenwand) / 336 (Innenseite Außenwand)", "m²", "Fliesen", 20,  # rate as termine.py
          klassen=("IfcCovering",), worte=FLIESE, ohne=r"teppich|carpet|tapijt|bodenfliese|floor tile", typen=("CLADDING",)),
-    _art("fliesen.boden", "fliesen", "Bodenfliesen", "353 / 324", "m²", "Fliesen", 20,  # rate as termine.py (T7)
+    _art("fliesen.boden", "fliesen", "Bodenfliesen", "353 / 324", "m²", "Fliesen", 20,  # rate as termine.py
          klassen=("IfcCovering", "IfcSlab"), worte=FLIESE, ohne=r"teppich|carpet|tapijt|moquette|wandfliese"),
-    _art("fliesen.sockel", "fliesen", "Fliesensockel", "353", "m²", "Fliesen", 20,  # rate as termine.py (T7)
+    _art("fliesen.sockel", "fliesen", "Fliesensockel", "353", "m²", "Fliesen", 20,  # rate as termine.py
          klassen=("IfcCovering",), typen=("SKIRTINGBOARD",), worte=FLIESE),
     _art("betonwerkstein.treppe", "betonwerkstein", "Stufen- und Podestbeläge (Betonwerkstein)", "353 / 324", "m²",
          "Betonwerkstein", 15,  # ANNAHME
@@ -348,24 +313,24 @@ ARTEN = [
          klassen=("IfcCovering",), typen=("SKIRTINGBOARD",), worte=BETONWERKSTEIN),
     _art("naturstein.belag", "naturstein", "Naturwerksteinbeläge", "353 / 324", "m²", "Betonwerkstein", 20,  # ANNAHME
          klassen=("IfcCovering", "IfcSlab"), worte=NATURSTEIN),
-    _art("bodenbelag.sockel", "bodenbelag", "Sockelleisten", "353", "m²", "Bodenbelag", 25,  # rate as termine.py (T7)
+    _art("bodenbelag.sockel", "bodenbelag", "Sockelleisten", "353", "m²", "Bodenbelag", 25,  # rate as termine.py
          klassen=("IfcCovering",), typen=("SKIRTINGBOARD",), worte=r"sockel|skirting|plint|plinthe",
          ohne=BETONWERKSTEIN + "|" + FLIESE + "|" + NATURSTEIN),
-    _art("bodenbelag.textil", "bodenbelag", "Teppichboden", "353", "m²", "Bodenbelag", 25,  # rate as termine.py (T7)
+    _art("bodenbelag.textil", "bodenbelag", "Teppichboden", "353", "m²", "Bodenbelag", 25,  # rate as termine.py
          klassen=("IfcCovering", "IfcSlab"), worte=r"^(?!.*linoleum).*(teppich|carpet|tapijt|moquette|velours|nadelvlies)"),
     _art("bodenbelag.matte", "bodenbelag", "Sauberlaufmatten", "353", "m²", "Bodenbelag", 60,  # ANNAHME
          klassen=("IfcCovering",), worte=r"sauberlauf|fußmatte|entrance mat|schoonloopmat|paillasson|tapis d'entrée"),
-    _art("bodenbelag.elastisch", "bodenbelag", "Elastische Beläge (Linoleum, Kautschuk, Vinyl)", "353", "m²", "Bodenbelag", 25,  # rate as termine.py (T7)
+    _art("bodenbelag.elastisch", "bodenbelag", "Elastische Beläge (Linoleum, Kautschuk, Vinyl)", "353", "m²", "Bodenbelag", 25,  # rate as termine.py
          klassen=("IfcCovering", "IfcSlab"), worte=r"linoleum|kautschuk|vinyl|\bpvc\b|\blvt\b|rubber|marmoleum|bodenbelag|"
                                                    r"laminat|vloerbedekking|finish floor", ohne=AUSSENBELAG),
     _art("parkett", "parkett", "Parkett, Holzdielen", "353", "m²", "Bodenbelag", 40,  # ANNAHME
          klassen=("IfcCovering", "IfcSlab"), worte=r"parkett|parquet|holzdiele|holzboden|wood floor|houten vloer"),
     # ---------------------------------------------------------------- Maler, Tapezierer
-    _art("maler.boden", "maler", "Bodenbeschichtung", "353 / 324 (auf der Bodenplatte)", "m²", "Maler", 50,  # rate as termine.py (T7)
+    _art("maler.boden", "maler", "Bodenbeschichtung", "353 / 324 (auf der Bodenplatte)", "m²", "Maler", 50,  # rate as termine.py
          klassen=("IfcCovering",), worte=r"bodenbeschichtung|epoxid|floor coating|vloercoating|résine de sol|beschichtung"),
-    _art("maler.decke", "maler", "Deckenanstrich (Untersichten, Unterzüge)", "354", "m²", "Maler", 50,  # rate as termine.py (T7)
+    _art("maler.decke", "maler", "Deckenanstrich (Untersichten, Unterzüge)", "354", "m²", "Maler", 50,  # rate as termine.py
          klassen=("IfcCovering",), typen=("CEILING",), worte=ANSTRICH),
-    _art("maler.wand", "maler", "Wandanstrich", "345 (Innenwand) / 336 (Innenseite Außenwand)", "m²", "Maler", 50,  # rate as termine.py (T7)
+    _art("maler.wand", "maler", "Wandanstrich", "345 (Innenwand) / 336 (Innenseite Außenwand)", "m²", "Maler", 50,  # rate as termine.py
          klassen=("IfcCovering",), worte=ANSTRICH),
     _art("tapezier.wand", "tapezier", "Tapeten, Wandbekleidung aus Vlies", "345 / 336", "m²", "Maler", 80,  # ANNAHME
          klassen=("IfcCovering",), worte=r"tapete|tapezier|wallpaper|\bbehang|papier peint|raufaser"),
@@ -380,9 +345,9 @@ ARTEN = [
          klassen=("IfcRailing",)),
     _art("metallbau.handlauf", "metallbau", "Handläufe", "359", "St", "Metallbau (Geländer)", 10,  # ANNAHME
          klassen=("IfcRailing",), typen=("HANDRAIL",)),
-    _art("tischler.innentuer", "tischler", "Innentüren mit Zargen", "344", "St", "Innentüren", 5,  # rate as termine.py (T7)
+    _art("tischler.innentuer", "tischler", "Innentüren mit Zargen", "344", "St", "Innentüren", 5,  # rate as termine.py
          klassen=("IfcDoor",), gewerke=("Innentüren",)),
-    _art("tischler.holztuer", "tischler", "Holztüren", "344", "St", "Innentüren", 5,  # rate as termine.py (T7)
+    _art("tischler.holztuer", "tischler", "Holztüren", "344", "St", "Innentüren", 5,  # rate as termine.py
          klassen=("IfcDoor",), worte=r"holz|\bwood|houten|\bbois\b", gewerke=("Innentüren",)),
     _art("tischler.einbau", "tischler", "Einbauten (Teeküchen, Tresen, Garderoben)", "381", "St", "Einbauten", 2,  # ANNAHME
          klassen=("IfcBuildingElementProxy", "IfcFurniture", "IfcFurnishingElement", "IfcSystemFurnitureElement"),
@@ -433,7 +398,7 @@ ARTEN = [
          klassen=("IfcCovering",), typen=("WRAPPING",)),
     _art("sanitaer.sprinkler", "sanitaer", "Sprinklerköpfe", "474", "St", "Haustechnik Endmontage", 30,  # ANNAHME
          klassen=("IfcFireSuppressionTerminal",)),
-    _art("aufzug", "aufzug", "Aufzüge", "461", "St", "Aufzug", round(1 / 45, 4),  # rate as termine.py (T7): 45 Arbeitstage je Aufzug mit TÜV-Abnahme
+    _art("aufzug", "aufzug", "Aufzüge", "461", "St", "Aufzug", round(1 / 45, 4),  # rate as termine.py: 45 Arbeitstage je Aufzug mit TÜV-Abnahme
          klassen=("IfcTransportElement",)),
     _art("tga.sonstiges", "tga", "Haustechnik, Art unbekannt", "400", "St", "Haustechnik Endmontage", 30,
          gewerke=("Haustechnik Endmontage",)),
@@ -444,26 +409,8 @@ ARTEN = [
          klassen=("IfcCovering", "IfcSlab"), worte=AUSSENBELAG),
 ]
 
-# Fallback row per trade of today: an element no row matches gets this one (confidence low)
-ERSATZ = {
-    "Gründung": "beton.fundament",
-    "Rohbau Wände und Stützen": "beton.wand",
-    "Rohbau Decken": "beton.decke",
-    "Dach": "dach.abdichtung",
-    "Fassade und Fenster": "fenster.fenster",
-    "Fassadenbekleidung": "vhf.bekleidung",
-    "Lüftung": "lueftung.kanal",
-    "Heizung/Sanitär Rohinstallation": "sanitaer.wasser",
-    "Elektro Rohinstallation": "elektro.trasse",
-    "Trockenbau": "trockenbau.wand",
-    "Estrich": "estrich.estrich",
-    "Fliesen": "fliesen.wand",
-    "Unterdecken": "trockenbau.unterdecke",
-    "Maler": "maler.wand",
-    "Bodenbelag": "bodenbelag.elastisch",
-    "Innentüren": "tischler.innentuer",
-    "Haustechnik Endmontage": "tga.sonstiges",
-}
+# Fallback row per trade of today (bauablauf/gewerke.py): an element no row matches gets this one (confidence low)
+ERSATZ = gewerke.ERSATZ
 
 ART = {a["id"]: a for a in ARTEN}
 
@@ -476,5 +423,5 @@ def zeile_ohne_regel(art: dict) -> dict:
 
 
 def stufen_json() -> list[dict]:
-    """The ordered work steps with their predecessors, for the analysis JSON."""
-    return [{"name": n, "nach": list(v), **({} if n in ALTE_STUFEN else {"neu": True})} for n, v in STUFEN]
+    """The ordered work steps with their predecessors and colour, for the analysis JSON."""
+    return [{"name": s.name, "nach": list(s.nach), "farbe": s.farbe, **({} if s.gewerk else {"neu": True})} for s in gewerke.STUFEN]

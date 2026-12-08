@@ -1,4 +1,4 @@
-// Slabs by section (T6): an in-situ slab, base slab or footing across a cut is built section by section — one share
+// Slabs by section: an in-situ slab, base slab or footing across a cut is built section by section — one share
 // per section it covers (engine.js abschnitteVon), costs and feedback per piece. The Kastanienhof fixture holds only the
 // slabs, foundations, walls and columns of UG and EG (scripts/fixture_kastanienhof.mjs builds it from the demo app).
 //   node --test tests/*.test.mjs

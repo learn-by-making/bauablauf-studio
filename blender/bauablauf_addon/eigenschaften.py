@@ -59,12 +59,18 @@ class BauablaufEinstellungen(bpy.types.PropertyGroup):
                ("ROHBAU", "Rohbau", "Wände, Stützen und Decken wachsen"),
                ("ALLES", "Rohbau + TGA", "Auch Lüftung, Rohre und Kabeltrassen wachsen entlang ihrer Länge")],
         default="WAENDE")
+    farbe: EnumProperty(
+        name="Farbe im Bau",
+        items=[("GRUEN", "Grün", "Bauteile im Bau grün, wie Bonsai sie zeigt"),
+               ("GEWERK", "Gewerk", "Bauteile im Bau in der Farbe ihres Gewerks, mit Legende im Bild")],
+        default="GRUEN")
     fpw: IntProperty(name="Bilder je Woche", default=30, min=2, max=240,
                      description="Wie viele Videobilder eine Bauwoche dauert (24 Bilder = 1 Sekunde)")
     video: BoolProperty(name="Als Video", default=True,
                         description="Aus: nur Standbilder (schnell, zum Prüfen)")
     fokus: StringProperty(name="Fokus", default="",
-                          description="Kamera auf einen Bauabschnitt richten, z. B. BA2 (leer: ganzes Modell)")
+                          description="Kamera auf einen Bauabschnitt richten: voller Name wie „Haus BA2“ oder kurz „BA2“, "
+                                      "wenn eindeutig (leer: ganzes Modell)")
     render_ordner: StringProperty(name="Ordner", subtype="DIR_PATH",
                                   description="Ordner für Filme und Bilder (leer: render/ neben dem IFC)")
 

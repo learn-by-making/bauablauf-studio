@@ -14,6 +14,7 @@ summary task (e.g. one per construction section).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -25,6 +26,7 @@ import ifcopenshell.api.sequence
 import ifcopenshell.util.date
 import ifcopenshell.util.element
 
+from .gewerke import FARBE
 from .modell import PSET_BAUTEIL, elemente
 from .projekt import Vorgang
 
@@ -77,6 +79,9 @@ def termine(P) -> dict[str, Termin]:
     return {v.key: result[v.key] for v in P.VORGAENGE}  # keep the project's order
 
 
+TERMINPLAN = "Terminplan (Bauablauf-Studio)"  # name of the work schedule aus_plan writes
+
+
 def folge(f: ifcopenshell.file, vorher, nachher) -> None:
     """Finish-to-start link, written directly: the API's assign_sequence re-cascades
     the whole schedule on every call, which is slow for hundreds of tasks — and our
@@ -100,7 +105,7 @@ def aus_plan(f: ifcopenshell.file, plan: dict) -> ifcopenshell.entity_instance:
         ifcopenshell.api.sequence.remove_work_plan(f, work_plan=alt)
     start = date.fromisoformat(plan["start"])
     work_plan = ifcopenshell.api.sequence.add_work_plan(f, name=f"Bauablauf {plan['projekt']}")
-    schedule = ifcopenshell.api.sequence.add_work_schedule(f, name="Terminplan (Bauablauf-Studio)", work_plan=work_plan)
+    schedule = ifcopenshell.api.sequence.add_work_schedule(f, name=TERMINPLAN, work_plan=work_plan)
     ifcopenshell.api.sequence.edit_work_schedule(
         f, work_schedule=schedule,
         attributes={"PredefinedType": "PLANNED", "StartTime": datetime.combine(start, time(7)).isoformat()},
@@ -126,9 +131,14 @@ def aus_plan(f: ifcopenshell.file, plan: dict) -> ifcopenshell.entity_instance:
         for gid in v["elemente"]:
             if gid in nach_guid:
                 ifcopenshell.api.sequence.assign_product(f, relating_product=nach_guid[gid], related_object=task)
+        eigen = {}
         if anteile := anteile_text(v, plan.get("ursprung")):
+            eigen["Anteile"] = anteile
+        if farbe := eigene_farbe(v["gewerk"], plan.get("farben")):
+            eigen["Farbe"] = farbe
+        if eigen:
             pset = ifcopenshell.api.pset.add_pset(f, product=task, name="LVS_Vorgang")
-            ifcopenshell.api.pset.edit_pset(f, pset=pset, properties={"Anteile": anteile})
+            ifcopenshell.api.pset.edit_pset(f, pset=pset, properties=eigen)
         tasks[v["id"]] = task
     for v in plan["vorgaenge"]:
         for vor in v["vor"]:
@@ -152,6 +162,17 @@ def aus_plan(f: ifcopenshell.file, plan: dict) -> ifcopenshell.entity_instance:
         tasks[v["id"]].Identification = v["id"]
         zeiten(tasks[v["id"]], v["start"], v["ende"], v["dauer"])
     return schedule
+
+
+def eigene_farbe(gewerk: str, farben: dict | None) -> str | None:
+    """The project's own colour of a trade from the plan's ``farben`` (#rrggbb), or None: only for a trade
+    with a trade colour of its own (gewerke.py) whose colour in the plan differs from it. Written as
+    ``LVS_Vorgang.Farbe``, so the film (--farbe=gewerk) shows the colours set in the app."""
+    standard = FARBE.get(gewerk)
+    farbe = (farben or {}).get(gewerk)
+    if not standard or not isinstance(farbe, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", farbe):
+        return None
+    return farbe.lower() if farbe.lower() != standard.lower() else None
 
 
 def anteile_text(vorgang: dict, ursprung=None) -> str:

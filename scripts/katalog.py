@@ -39,11 +39,12 @@ def e(s) -> str:
 
 
 def annahmen() -> tuple[set, set, set]:
-    """Row ids, Vergabeeinheit keys and steps marked ANNAHME in katalog.py (read from its source)."""
+    """Row ids, Vergabeeinheit keys and steps marked ANNAHME in katalog.py and gewerke.py (read from their source)."""
     text = (ROOT / "bauablauf" / "katalog.py").read_text(encoding="utf-8")
     arten = set(re.findall(r'_art\("([^"]+)"[^\n]*# ANNAHME', text))
     ves = set(re.findall(r'^\s*"(\w+)": \([^\n]*# ANNAHME', text, re.M))
-    stufen = set(re.findall(r'^\s*\("([^"]+)", \[[^\n]*# ANNAHME', text, re.M))
+    text = (ROOT / "bauablauf" / "gewerke.py").read_text(encoding="utf-8")
+    stufen = set(re.findall(r'^\s*_(?:stufe|gewerk)\("([^"]+)", [^\n]*# ANNAHME', text, re.M))
     return arten, ves, stufen
 
 

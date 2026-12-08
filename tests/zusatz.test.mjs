@@ -37,7 +37,7 @@ test("Zusatzvorgänge: die Vorgabe steht im Plan, ohne Bauteile, mit Schlüssel 
   assert.equal(vorhalten.dauer, ab.tagAnfang - geruest.tagEnde - 1);   // its length follows the plan
   assert.ok(fassade.every((v) => v.tagEnde < ab.tagAnfang));
   // commissioning after the services' final assembly; final cleaning after every other task, then the defects, then
-  // the handover, the end of the plan (T7)
+  // the handover, the end of the plan
   const inbetrieb = z.find((v) => v.zusatz === "inbetriebnahme"), maengel = z.find((v) => v.zusatz === "maengel");
   assert.ok(p.vorgaenge.filter((v) => v.gewerk === "Haustechnik Endmontage").every((v) => v.tagEnde < inbetrieb.tagAnfang));
   assert.ok(p.vorgaenge.filter((v) => v !== rein && v !== maengel && v !== abnahme).every((v) => v.tagEnde < rein.tagAnfang));

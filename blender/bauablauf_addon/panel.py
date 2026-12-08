@@ -66,6 +66,7 @@ class BAUABLAUF_PT_haupt(bpy.types.Panel):
         ifc = umgebung.ifc_pfad(context)
         if e.quelle == "DATEI":
             layout.prop(e, "ifc_datei", text="")
+            _text(layout, _("Zur Ansicht das IFC in Bonsai öffnen: File › Open IFC Project"), icon="INFO")
         elif ifc is None:
             f, _pfad = umgebung.bonsai_ifc()
             _text(layout, _("Bonsai-Projekt erst speichern (Datei › Speichern).") if f is not None
@@ -204,6 +205,7 @@ class BAUABLAUF_PT_film(_Unter, bpy.types.Panel):
         if e.ansicht == "GESCHOSS":
             layout.prop(e, "geschoss")
         layout.prop(e, "wachsen")
+        layout.prop(e, "farbe")
         layout.prop(e, "fpw")
         sub = layout.row()
         sub.enabled = e.ansicht != "ALLE"

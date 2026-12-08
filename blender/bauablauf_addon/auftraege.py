@@ -161,6 +161,9 @@ def _fehlertext(a: Auftrag) -> str:
         return "Geschoss nicht gefunden."
     zeilen = [z.strip() for z in ende.splitlines() if z.strip()
               and not z.strip().startswith(("Error: script failed", "Error: Not freed", "Blender "))]
+    optionen = [z for z in zeilen if z.startswith(("--fokus=", "--geschoss="))]  # render_4d.py's own message
+    if optionen:
+        return optionen[-1]
     fehler = [z for z in zeilen if re.match(r"^[\w.]*(Error|Exception)\b", z)]
     return fehler[-1] if fehler else (zeilen[-1] if zeilen else "Unbekannter Fehler")
 
@@ -246,10 +249,18 @@ def zusammenfassen(analyse: dict, ifc: str) -> dict:
     el = analyse.get("elemente", [])
     n = len(el)
     geschosse = analyse.get("geschosse", [])
+    # the names render_4d.py --geschoss takes: with the building ("Haus/EG") where another
+    # building has a storey of that name (as bauablauf/zugehoerigkeit.py kennung)
+    gebaeude_je_name = {}
+    for g in geschosse:
+        gebaeude_je_name.setdefault(g.get("name"), set()).add(g.get("gebaeude"))
     namen = []
     for g in sorted(geschosse, key=lambda g: g.get("hoehe", 0)):
-        if g.get("name") and g["name"] not in namen:
-            namen.append(g["name"])
+        name = g.get("name")
+        if name and len(gebaeude_je_name[name]) > 1:
+            name = f"{g.get('gebaeude')}/{name}"
+        if name and name not in namen:
+            namen.append(name)
     stat = analyse.get("statistik", {})
     gewerke = sorted(((k, v.get("anzahl", 0)) for k, v in stat.items()), key=lambda kv: -kv[1])
     mit_kg = sum(1 for e in el if e.get("kg"))

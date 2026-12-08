@@ -16,8 +16,9 @@
 // No prices are bundled: the user's table starts empty.
 //
 // kostenAuswerten(...) → bauablauf-kosten/1 (all numbers already rounded, so every writer shows
-// the same); kostenTabellen(kosten, sprache) → the export tables; tabelleCsv(t) → CSV text.
-// scripts/tabellen.py writes the same CSV from the same JSON (tests/kosten.test.mjs compares).
+// the same, and with the columns of the export tables, `tabellen`); kostenTabellen(kosten, sprache) → the export
+// tables; kostenCsv(t) → CSV text. scripts/tabellen.py writes the same CSV from the same JSON, reading the columns
+// from it (tests/kosten.test.mjs compares).
 //
 // GPL-3.0-or-later, part of bauablauf-4d.
 
@@ -255,7 +256,7 @@ export function kostenAuswerten(analyse, plan, z, { tagBei, isoBei, zeit = 0 }) 
     prozent: p.menge ? Math.round(p.istMenge / p.menge * 1000) / 10 : 0, ep: p.ep, betrag: p.ev, quelle: p.quelle,
   }));
   return { format: KOSTEN_FORMAT, waehrung: "EUR", stichtag, statusdatum: z.statusdatum || null, basisplan: plan.basisplan || null,
-    summen, vollstaendigkeit, positionen, vorgaenge, lose, gewerke, kg, vergabe, wochen, leistungsmeldung };
+    summen, vollstaendigkeit, positionen, vorgaenge, lose, gewerke, kg, vergabe, wochen, leistungsmeldung, tabellen: tabellenSpalten() };
 }
 
 function plusTage(iso, n) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -266,7 +267,7 @@ function isoWoche(iso) {
   return `${d.getUTCFullYear()}-W${String(Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7)).padStart(2, "0")}`;
 }
 
-// ---- export tables (the same in scripts/tabellen.py) -------------------------------------------------------------
+// ---- export tables (the columns travel in the evaluation as `tabellen`; scripts/tabellen.py formats them alike) ---
 
 /** column: [field, German header, English header, kind] — kind: t text, d date, m money, q quantity, p percent, r ratio */
 export const KOSTEN_TABELLEN = {
@@ -304,6 +305,17 @@ export const QUELLEN = { lvstudio: ["LV-Studio (Auftrag)", "LV-Studio (award)"],
   position: ["Preistabelle (Position)", "Price table (item)"], gewerk: ["Kennwert Gewerk", "Benchmark trade"], kg: ["Kennwert KG", "Benchmark cost group"],
   "": ["ohne Preis", "no price"] };
 
+const spaltenVon = (def) => def.spalten || [["gruppe", def.gruppe[0], def.gruppe[1], "t"], ...GRUPPE_SPALTEN];
+
+/**
+ * The columns of every export table as the evaluation carries them (`tabellen`, so scripts/tabellen.py only formats):
+ * { name: { datei, spalten: [{ schluessel, titel: { de, en }, art }] } }
+ */
+export function tabellenSpalten() {
+  return Object.fromEntries(Object.entries(KOSTEN_TABELLEN).map(([name, def]) => [name, { datei: def.datei,
+    spalten: spaltenVon(def).map(([schluessel, de, en, art]) => ({ schluessel, titel: { de, en }, art })) }]));
+}
+
 /** the export tables of an evaluation: { name: { datei, kopf: [..], zeilen: [[..]] } }, values formatted */
 export function kostenTabellen(kosten, sprache = "de") {
   const en = sprache === "en" ? 1 : 0;
@@ -313,7 +325,7 @@ export function kostenTabellen(kosten, sprache = "de") {
     : art === "d" ? datum(wert) : feld === "quelle" ? QUELLEN[wert || ""][en] : String(wert ?? ""));
   const out = {};
   for (const [name, def] of Object.entries(KOSTEN_TABELLEN)) {
-    const spalten = def.spalten || [["gruppe", def.gruppe[0], def.gruppe[1], "t"], ...GRUPPE_SPALTEN];
+    const spalten = spaltenVon(def);
     out[name] = { datei: def.datei, kopf: spalten.map((s) => s[1 + en]), zeilen: (kosten[name] || []).map((r) => spalten.map(([f, , , a]) => zelle(r[f], a, f))) };
   }
   return out;

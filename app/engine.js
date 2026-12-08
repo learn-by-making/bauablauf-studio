@@ -49,46 +49,13 @@
 //
 // GPL-3.0-or-later, part of bauablauf-4d. All rates are demo assumptions, not norms.
 
-export const LEISTUNG = {           // output per crew (2–3 people) and working day, by unit (St = pieces)
-  // fit-out rates as the Ziegelhof demo's termine.py (T7), so the sketch and the model schedule agree
-  "Gründung": { "m³": 40 },
-  "Rohbau Wände und Stützen": { "m²": 30, "m³": 4, "St": 6 },
-  "Rohbau Decken": { "m³": 25, "m²": 60, "St": 2 },
-  "Dach": { "m²": 150 },
-  "Fassade und Fenster": { "St": 8, "m²": 40 },
-  "Fassadenbekleidung": { "m²": 35, "St": 10 },
-  "Lüftung": { "m": 35, "St": 20 },
-  "Heizung/Sanitär Rohinstallation": { "m": 60, "St": 15 },
-  "Elektro Rohinstallation": { "m": 80, "St": 30 },
-  "Trockenbau": { "m²": 25 },
-  "Estrich": { "m²": 90 },
-  "Fliesen": { "m²": 20 },
-  "Unterdecken": { "m²": 30 },
-  "Maler": { "m²": 50 },
-  "Bodenbelag": { "m²": 25 },
-  "Innentüren": { "St": 5 },
-  "Haustechnik Endmontage": { "St": 30 },
-};
+import { STUFEN } from "./gewerke.js";
 
-export const NACH = {               // predecessors on the same section and storey
-  "Gründung": [],
-  "Rohbau Wände und Stützen": ["Gründung"],
-  "Rohbau Decken": ["Rohbau Wände und Stützen"],
-  "Dach": ["Rohbau Decken"],
-  "Fassade und Fenster": ["Rohbau Decken"],
-  "Fassadenbekleidung": ["Fassade und Fenster"],
-  "Lüftung": ["Fassade und Fenster"],
-  "Heizung/Sanitär Rohinstallation": ["Fassade und Fenster"],
-  "Elektro Rohinstallation": ["Fassade und Fenster"],
-  "Trockenbau": ["Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation"],
-  "Estrich": ["Trockenbau"],
-  "Fliesen": ["Estrich"],
-  "Unterdecken": ["Estrich"],
-  "Maler": ["Unterdecken", "Fliesen", "Trockenbau", "Innenputz"],
-  "Bodenbelag": ["Maler", "Estrich"],
-  "Innentüren": ["Bodenbelag"],
-  "Haustechnik Endmontage": ["Maler"],
-};
+// The 17 trades of today, from the work steps (app/gewerke.js, written from bauablauf/gewerke.py):
+export const LEISTUNG = Object.fromEntries(STUFEN.filter((s) => s.gewerk)   // output per crew (2–3 people) and working day, by unit (St = pieces)
+  .map((s) => [s.name, { ...s.leistung }]));                                // fit-out rates as the Ziegelhof demo's termine.py
+export const NACH = Object.fromEntries(STUFEN.filter((s) => s.gewerk)       // predecessors on the same section and storey
+  .map((s) => [s.name, [...(s.nachGewerk ?? s.nach)]]));
 
 /**
  * Default gaps of the default order (drying of screed and plaster), per successor and predecessor: finish-start plus
@@ -128,7 +95,7 @@ export const ZUSATZ_STANDARD = [
   { id: "geruest-auf", name: "Gerüst aufbauen", gewerk: "Gerüstarbeiten", dauer: 5, anker: "mit:Rohbau Wände und Stützen", oz: [] },
   { id: "geruest-vorhalten", name: "Gerüst vorhalten", gewerk: "Gerüstarbeiten", dauer: 1, anker: "zwischen:geruest-auf,geruest-ab", oz: [] },
   { id: "geruest-ab", name: "Gerüst abbauen", gewerk: "Gerüstarbeiten", dauer: 5, anker: "nach:Fassadenbekleidung,WDVS / Außenputz,Fassade und Fenster", oz: [] },
-  // commissioning after the last final assembly of the services; defects between the cleaning and the handover (T7)
+  // commissioning after the last final assembly of the services; defects between the cleaning and the handover
   { id: "inbetriebnahme", name: "Inbetriebnahme und Einregulierung TGA", gewerk: "TGA", dauer: 15, anker: "nach:Haustechnik Endmontage", oz: [] },
   { id: "endreinigung", name: "Endreinigung", gewerk: "Reinigung", dauer: 10, anker: "ende", oz: [] },
   { id: "maengel", name: "Restarbeiten und Mängelbeseitigung", gewerk: "Alle Gewerke", dauer: 15, anker: "ende", oz: [] },
@@ -500,8 +467,8 @@ export function fruehesterBeginnVon(analyse, vorgabe, losVon = loseJeElement(ana
  *                   leistung?: {gewerk: {einheit: rate}} overrides, schnitte?: {gebaeude: [..]} manual cut
  *                   positions, kalender?: {bundesland, schliesszeiten} (default: Berlin, no closures),
  *                   ist?: {key: {anfang, ende, rest, prozent}} actuals, statusdatum?: "YYYY-MM-DD",
- *                   fruehesterBeginn?: {lose: [{los, gewerk, nichtVor}]} from LV-Studio,
- *                   basisplaene?: [{name, vorgaenge: {key: {start, ende, dauer}}}], basisAktiv?: index }
+ *                   fruehesterBeginn?: {lose: [{los, gewerk, nichtVor}]} from LV-Studio }
+ *                 The baseline and variances, and the cleanup of a saved state: planweg.js.
  */
 /** szenario.eigen when the scenario plans from it (quelle "eigen" and at least one task), else null */
 export function eigenVon(szenario) {
@@ -552,16 +519,13 @@ export function planen(analyse, szenario) {
   const aenderungen = szenario.aenderungen || {}, istDaten = szenario.ist || {};
   const losVon = loseJeElement(analyse);
   const vorgabeVon = fruehesterBeginnVon(analyse, szenario.fruehesterBeginn, losVon);
-  // the chosen baseline, written into each task as basisStart / basisEnde (bauablauf-plan/1)
-  const basis = Number.isInteger(szenario.basisAktiv) ? szenario.basisplaene?.[szenario.basisAktiv] : null;
   const linkVon = (l, art) => ({ von: l.von, typ: l.typ || "EA", abstand: l.abstand || 0, ...(l.einheit === "KT" ? { einheit: "KT" } : {}), art });
-  // the parts every task has: the user's changes, actuals, constraint, baseline
+  // the parts every task has: the user's changes, actuals, constraint (the baseline: planweg.js)
   const aufgabe = (p, i, logikStandard) => {
     const a = aenderungen[p.key] || {}, ist = istDaten[p.key] || {};
     // "Anfang nicht früher als": the user's date or LV-Studio's (award + lead time), the later one
     const lv = vorgabeVon(p), nichtVor = [a.nichtVor, lv?.nichtVor].filter(Boolean).sort().at(-1) || null;
-    const b = basis?.vorgaenge?.[p.key];
-    const fortschritt = Math.max(0, Math.min(100, +(ist.prozent ?? a.fortschritt ?? 0) || 0));
+    const fortschritt = Math.max(0, Math.min(100, +ist.prozent || 0));
     const logik = a.vor ? a.vor.filter((l) => bekannt.has(l.von)).map((l) => linkVon(l, "logik")) : logikStandard;
     const links = p.kolonneVor && !logik.some((l) => l.von === p.kolonneVor.key)
       ? [...logik, { von: p.kolonneVor.key, typ: "EA", abstand: 0, art: "kolonne" }] : logik;
@@ -569,8 +533,7 @@ export function planen(analyse, szenario) {
       id: `V${String(i + 1).padStart(3, "0")}`, schluessel: p.key,
       dauerBerechnet: p.dauer, dauer: Math.max(1, a.dauer || p.dauer), nichtVor,
       nichtVorLv: lv && lv.nichtVor === nichtVor ? lv : null,  // { los, gewerk, nichtVor, zuschlag, vorlaufTage } when LV-Studio's date applies
-      basisStart: b?.start || null, basisEnde: b?.ende || null,
-      fortschritt, geaendert: Object.keys(a).some((k) => k !== "fortschritt"),
+      fortschritt, geaendert: Object.keys(a).length > 0,
       istAnfang: ist.anfang || null, istEnde: ist.ende || null, rest: ist.rest ?? null,
       links, _eigene: !!a.vor,
     };
@@ -719,10 +682,10 @@ export function planen(analyse, szenario) {
       if (p.gewerk === "Trockenbau" || p.gewerk === "Innenputz") {  // the section's roof must be sealed (drywall, and the plaster as a wet trade)
         for (const q of pakete.values()) if (q.abschnitt === p.abschnitt && DACH.has(q.gewerk) && !vor.has(q)) vor.set(q, EA0);
       }
-      if (p.gewerk === "Aufzug") {  // the lift is mounted in a dry shaft: the roof of every section of its building is sealed (T7)
+      if (p.gewerk === "Aufzug") {  // the lift is mounted in a dry shaft: the roof of every section of its building is sealed
         for (const q of pakete.values()) if (q.gebaeude === p.gebaeude && DACH.has(q.gewerk) && !vor.has(q)) vor.set(q, EA0);
       }
-      if (p.gewerk === "Gründung") {  // the excavation is one element in one section: every foundation waits for all of it (T7)
+      if (p.gewerk === "Gründung") {  // the excavation is one element in one section: every foundation waits for all of it
         for (const q of pakete.values()) if (q.gebaeude === p.gebaeude && q.gewerk === "Erdarbeiten" && !vor.has(q)) vor.set(q, EA0);
       }
       p.vor = vor;
@@ -859,8 +822,6 @@ export function planen(analyse, szenario) {
                 schnitte: Object.fromEntries(Object.entries(optionen).map(([k, o]) => [k, o.schnitte])) },
     start: szenario.start,
     statusdatum,
-    basisplan: basis ? basis.name || null : null,
-    basisEnde: basis ? Object.values(basis.vorgaenge || {}).reduce((m, x) => (x.ende > m ? x.ende : m), "") || null : null,
     ende: kal.zuDatum(szenario.start, letzter),
     arbeitstage: letzter + 1,
     // calendar weeks from the first to the last working day, so holidays and closures count

@@ -8,8 +8,12 @@
 //
 //   montiereTerminplan(element, kern)
 
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
-const ZEILE = 24;
+import { esc, datumKurz } from "../tabelle.js";
+import { symbol } from "../symbole.js";
+
+// a token's value; a name without a value gets the faint ink (no fixed colour)
+const css = (v) => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue(v).trim() || s.getPropertyValue("--ink-faint").trim(); };
+const ZEILE = 20;  // row height of table and chart (design system: 20 px)
 const TAG_MS = 864e5;
 const ZOOM = { tage: 26, wochen: 9, monate: 2.6 };  // pixels per calendar day
 // tasks without elements (Zusatzvorgänge) get a group of their own (ZUSATZ, named tp.gl.zusatz) and no
@@ -29,52 +33,50 @@ const GLIEDERUNG = {  // names: tp.gl.<key> in texte.js
 const OHNE_VE = "\u0000ohneVe";
 const FILTER = ["alle", "kritisch", "verspaetet", "begonnen", "fertig", "geaendert", "auswahl", "laufend"];
 const AMPEL = { plan: "--ist-plan", verspaetet: "--ist-spaet", verschoben: "--ist-verschoben", voraus: "--ist-voraus", fertig: "--ist-fertig", offen: "--ist-offen" };
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const tagDatum = (iso) => new Date(iso + "T00:00:00Z");
 const isoVon = (d) => d.toISOString().slice(0, 10);
 const plusTag = (iso, n = 1) => { const d = tagDatum(iso); d.setUTCDate(d.getUTCDate() + n); return isoVon(d); };
 
 export function montiereTerminplan(wurzel, kern) {
   const t = kern.t;
-  const deDatum = (iso) => (iso ? tagDatum(iso).toLocaleDateString(kern.locale(), { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "2-digit" }) : "");
+  const deDatum = (iso) => datumKurz({ kern }, iso);
   wurzel.classList.add("tp");
   wurzel.innerHTML = `
-    <div class="tp-leiste">
+    <div class="tp-leiste" data-kopf>
       <label class="tp-quelle-label" title="${t("tp.quelleTitel")}" hidden>${t("tp.quelle")} <select class="tp-quelle"></select></label>
       <span class="tp-ohnevorgang" hidden></span>
       <label>${t("tp.gliederung")} <select class="tp-gliederung"></select></label>
       <label>${t("tp.filter")} <select class="tp-filter">${FILTER.map((f) => `<option value="${f}">${t("tp.f." + f)}</option>`).join("")}</select></label>
       <input type="search" class="tp-suche" placeholder="${t("tp.suchen")}" aria-label="${t("tp.suchenTitel")}">
-      <label>${t("tp.sucheIn")} <select class="tp-sucheIn"></select></label>
       <label>${t("tp.zoom")} <select class="tp-zoom"><option value="tage">${t("tp.z.tage")}</option><option value="wochen" selected>${t("tp.z.wochen")}</option><option value="monate">${t("tp.z.monate")}</option></select></label>
       <label>${t("tp.balken")} <select class="tp-balkenfarbe"><option value="kritisch">${t("tp.b.kritisch")}</option><option value="sollist">${t("tp.b.sollist")}</option><option value="abschnitt">${t("tp.b.abschnitt")}</option><option value="gruppe">${t("tp.b.gruppe")}</option></select></label>
-      <label><input type="checkbox" class="tp-kolonnen"> ${t("tp.kolonnen")}</label>
+      <label>${t("tp.satz")} <select class="tp-satz"></select></label>
       <span class="tp-trenner"></span>
-      <button class="tp-auf" title="${t("tp.aufTitel")}">⊞</button><button class="tp-zu" title="${t("tp.zuTitel")}">⊟</button>
-      <span class="tp-gruppe" data-gruppe="tp-bearbeiten"><button class="tp-undo" title="${t("tp.undo")}">↶</button><button class="tp-redo" title="${t("tp.redo")}">↷</button></span>
+      <span class="kopf-rechts"><button class="tp-auf" title="${t("tp.aufTitel")}" aria-label="${t("tp.aufTitel")}">${symbol("alleAuf")}</button><button class="tp-zu" title="${t("tp.zuTitel")}" aria-label="${t("tp.zuTitel")}">${symbol("alleZu")}</button>
+      <span class="tp-mehr-ort"><button class="tp-mehr" title="${t("tp.mehrTitel")}" aria-label="${t("tp.mehrTitel")}" aria-haspopup="true" aria-expanded="false">${symbol("mehr")}</button>
+      <div class="tp-mehr-liste" hidden>
+        <div class="tp-mehr-zeile"><span class="tp-gruppe" data-gruppe="tp-sollist"><label title="${t("tp.statusTitel")}">${t("tp.status")} <input type="date" class="tp-status"></label>
+        <button class="tp-status-stichtag" title="${t("tp.statusStichtagTitel")}">${t("tp.statusStichtag")}</button>
+        <button class="tp-status-weg pn-weg" title="${t("tp.statusWeg")}">×</button>
+        <label>${t("tp.basisplan")} <select class="tp-basisplan"></select></label>
+        <button class="tp-basis" title="${t("tp.basisNeuTitel")}">${t("tp.basisNeu")}</button>
+        <button class="tp-basis-weg pn-weg" title="${t("tp.basisWeg")}">×</button></span></div>
+        <div class="tp-mehr-zeile"><span class="tp-gruppe" data-gruppe="tp-spalten"><button class="tp-spalten" title="${t("tp.spaltenTitel")}">${t("tp.spalten")}</button>
+        <button class="tp-gemeinsam" title="${t("tp.gemeinsamTitel")}">${t("tp.gemeinsam")}</button></span>
+        <label>${t("tp.sucheIn")} <select class="tp-sucheIn"></select></label>
+        <label><input type="checkbox" class="tp-kolonnen"> ${t("tp.kolonnen")}</label></div>
+        <div class="tp-mehr-zeile"><span class="tp-gruppe" data-gruppe="tp-austausch"><button class="tp-istimport" title="${t("tp.istImportTitel")}">${t("tp.istImport")}</button>
+        <button class="tp-csv" title="${t("tp.csvTitel")}">${t("tp.csv")}</button>
+        <button class="tp-drucken" title="${t("tp.druckenTitel")}">${t("tp.drucken")}</button>
+        <button class="tp-export">MS Project (.xml)</button>
+        <label class="tp-import-label">${t("tp.import")}<input type="file" class="tp-import" accept=".xml" hidden></label>
+        <label class="tp-import-label" title="${t("tp.fbTitel")}">${t("tp.fb")}<input type="file" class="tp-fb" accept=".json" hidden></label>
+        <button class="tp-fb-weg pn-weg" title="${t("tp.fbWeg")}">×</button></span></div>
+        <div class="tp-mehr-zeile"><button class="tp-zusatzknopf" title="${t("tp.zusatzTitel")}">${t("tp.zusatz")}</button>
+        <button class="tp-reset" title="${t("tp.resetTitel")}">${t("tp.reset")}</button></div>
+      </div></span></span>
     </div>
-    <div class="tp-leiste tp-leiste2">
-      <span class="tp-gruppe" data-gruppe="tp-sollist"><label title="${t("tp.statusTitel")}">${t("tp.status")} <input type="date" class="tp-status"></label>
-      <button class="tp-status-stichtag" title="${t("tp.statusStichtagTitel")}">${t("tp.statusStichtag")}</button>
-      <button class="tp-status-weg pn-weg" title="${t("tp.statusWeg")}">×</button>
-      <label>${t("tp.basisplan")} <select class="tp-basisplan"></select></label>
-      <button class="tp-basis" title="${t("tp.basisNeuTitel")}">${t("tp.basisNeu")}</button>
-      <button class="tp-basis-weg pn-weg" title="${t("tp.basisWeg")}">×</button></span>
-      <span class="tp-gruppe" data-gruppe="tp-spalten"><label>${t("tp.satz")} <select class="tp-satz"></select></label>
-      <button class="tp-spalten" title="${t("tp.spaltenTitel")}">${t("tp.spalten")}</button>
-      <button class="tp-gemeinsam" title="${t("tp.gemeinsamTitel")}">${t("tp.gemeinsam")}</button></span>
-      <span class="tp-trenner"></span>
-      <span class="tp-gruppe" data-gruppe="tp-austausch"><button class="tp-istimport" title="${t("tp.istImportTitel")}">${t("tp.istImport")}</button>
-      <button class="tp-csv" title="${t("tp.csvTitel")}">${t("tp.csv")}</button>
-      <button class="tp-drucken" title="${t("tp.druckenTitel")}">${t("tp.drucken")}</button>
-      <button class="tp-export">MS Project (.xml)</button>
-      <label class="tp-import-label">${t("tp.import")}<input type="file" class="tp-import" accept=".xml" hidden></label>
-      <label class="tp-import-label" title="${t("tp.fbTitel")}">${t("tp.fb")}<input type="file" class="tp-fb" accept=".json" hidden></label>
-      <button class="tp-fb-weg pn-weg" title="${t("tp.fbWeg")}">×</button>
-      <span class="tp-meldung" role="status"></span></span>
-      <button class="tp-zusatzknopf" title="${t("tp.zusatzTitel")}">${t("tp.zusatz")}</button>
-      <button class="tp-reset" title="${t("tp.resetTitel")}">${t("tp.reset")}</button>
-    </div>
+    <div class="tp-meldung" role="status"></div>
     <div class="tp-koerper">
       <div class="tp-links"><table class="tp-tabelle"><colgroup></colgroup><thead><tr></tr></thead><tbody></tbody></table></div>
       <div class="tp-griff" title="${t("tp.griff")}"></div>
@@ -83,6 +85,17 @@ export function montiereTerminplan(wurzel, kern) {
         <div class="tp-scroll"><canvas class="tp-gantt"></canvas><div class="tp-cursor"></div><div class="tp-statuslinie"></div></div>
       </div>
     </div>`;
+  // „…“: the rarer tools of the schedule; stays open while working in it, a click outside or Esc closes it
+  const mehr = wurzel.querySelector(".tp-mehr"), mehrListe = wurzel.querySelector(".tp-mehr-liste");
+  const mehrZeigen = (an) => {
+    mehrListe.hidden = !an; mehr.setAttribute("aria-expanded", String(an)); mehr.classList.toggle("an", an);
+    if (!an) return;
+    const r = mehr.getBoundingClientRect();  // fixed: the one-line head clips what overflows it
+    mehrListe.style.top = `${r.bottom + 2}px`; mehrListe.style.right = `${Math.max(4, innerWidth - r.right)}px`;
+  };
+  mehr.onclick = () => mehrZeigen(mehrListe.hidden);
+  addEventListener("pointerdown", (e) => { if (!mehrListe.hidden && !e.target.closest(".tp-mehr-ort") && !e.target.closest("dialog")) mehrZeigen(false); }, true);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !mehrListe.hidden && !document.querySelector("dialog[open]")) mehrZeigen(false); });
   // toolbar groups a layout may move elsewhere (bausteine.js); look there too
   const gruppen = Object.fromEntries([...wurzel.querySelectorAll(".tp-gruppe")].map((g) => [g.dataset.gruppe, g]));
   const $ = (s) => wurzel.querySelector(s) || Object.values(gruppen).map((g) => g.querySelector(s)).find(Boolean);
@@ -209,7 +222,7 @@ export function montiereTerminplan(wurzel, kern) {
         const markiert = z.kinder.length && z.kinder.every((v) => sel.has(v.schluessel));
         return `<tr class="tp-summe e${z.ebene}${markiert ? " tp-sel" : ""}" data-s="${esc(z.schluessel)}" data-z="${zi}">${spalten.map((sp, si) => {
           const kl = `${sp.rechts ? "n" : ""}${imBereich(zi, si) ? " tp-zelle" : ""}`;
-          if (sp.id === "name") return `<td class="tp-name${kl}" style="padding-left:${6 + z.ebene * 14}px"><button class="tp-klapp" data-s="${esc(z.schluessel)}">${zu.has(z.schluessel) ? "▸" : "▾"}</button>${esc(z.name)}</td>`;
+          if (sp.id === "name") return `<td class="tp-name${kl}" style="padding-left:${6 + z.ebene * 14}px"><button class="tp-klapp" data-s="${esc(z.schluessel)}">${symbol(zu.has(z.schluessel) ? "zugeklappt" : "aufgeklappt")}</button>${esc(z.name)}</td>`;
           return `<td class="${kl}">${esc(sp.summe ? sp.summe(z, U) : "")}</td>`;
         }).join("")}</tr>`;
       }
@@ -388,8 +401,6 @@ export function montiereTerminplan(wurzel, kern) {
   addEventListener("keydown", (e) => {
     if (!wurzel.offsetParent || e.target.closest("input,textarea,select") || document.querySelector("dialog[open]")) return;
     const strg = e.ctrlKey || e.metaKey;
-    if (strg && e.key.toLowerCase() === "z") { e.preventDefault(); kern.rueckgaengig(); return; }
-    if (strg && e.key.toLowerCase() === "y") { e.preventDefault(); kern.wiederholen(); return; }
     if (!tippen(e)) return;
     const g = grenzen();
     if (strg && e.key.toLowerCase() === "d") {
@@ -432,7 +443,7 @@ export function montiereTerminplan(wurzel, kern) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); k.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, B, H); k.clearRect(0, 0, B, 40);
     // timescale: two tiers; weekends shaded (zoom "Tage"), holidays and closures always
-    k.font = "11px system-ui, sans-serif"; k.fillStyle = css("--fg-2"); k.strokeStyle = css("--line");
+    k.font = `11px ${css("--font-ui")}`; k.fillStyle = css("--ink-muted"); k.strokeStyle = css("--line-soft");
     const monate = t("tp.monate");
     for (let d = new Date(t0); d <= ende; d.setUTCDate(d.getUTCDate() + 1)) {
       const x = (d - t0) / TAG_MS * px();
@@ -446,38 +457,38 @@ export function montiereTerminplan(wurzel, kern) {
       if (d.getUTCDay() === 1 && zoom === "wochen") {
         const kw = isoWoche(d);
         k.beginPath(); k.moveTo(x, 22); k.lineTo(x, 40); k.stroke(); k.fillText(`${t("tp.kw")} ${kw}`, x + 4, 34);
-        g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+        g.strokeStyle = css("--line-soft"); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
       }
     }
     k.beginPath(); k.moveTo(0, 20.5); k.lineTo(B, 20.5); k.moveTo(0, 39.5); k.lineTo(B, 39.5); k.stroke();
     // rows, bars
     balken = [];
     const sel = kern.auswahl.vorgaenge;
-    const farben = { krit: css("--krit"), normal: css("--balken"), summe: css("--fg"), basis: css("--basis"),
-                     fort: "rgba(0,0,0,.35)", sel: css("--sel") };
+    const farben = { krit: css("--warn"), normal: css("--balken"), summe: css("--ink"), basis: css("--basis"),
+                     fort: css("--balken-fortschritt"), sel: css("--sel") };
     const ABS = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"], GRP = ["Rohbau", "Hülle", "TGA", "Innenausbau"];
     zeilen.forEach((z, i) => {
       const y = i * ZEILE;
       if (z.art === "vorgang" && sel.has(z.schluessel)) { g.fillStyle = farben.sel; g.fillRect(0, y, B, ZEILE); }
       const a = xVon(z.art === "summe" ? z.start : z.v.start), e = xVon(z.art === "summe" ? z.ende : z.v.ende) + px();
       const basis = z.art === "summe" ? z.basis : z.v.basis;
-      if (basis) { g.fillStyle = farben.basis; g.fillRect(xVon(basis.start), y + 17, xVon(basis.ende) + px() - xVon(basis.start), 4); }
+      if (basis) { g.fillStyle = farben.basis; g.fillRect(xVon(basis.start), y + 15, xVon(basis.ende) + px() - xVon(basis.start), 3); }
       if (z.art === "summe") {
         g.fillStyle = farben.summe;
-        g.fillRect(a, y + 8, e - a, 5);
-        g.beginPath(); g.moveTo(a, y + 8); g.lineTo(a + 5, y + 8); g.lineTo(a, y + 17); g.closePath(); g.fill();
-        g.beginPath(); g.moveTo(e, y + 8); g.lineTo(e - 5, y + 8); g.lineTo(e, y + 17); g.closePath(); g.fill();
+        g.fillRect(a, y + 6, e - a, 5);
+        g.beginPath(); g.moveTo(a, y + 6); g.lineTo(a + 5, y + 6); g.lineTo(a, y + 14); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(e, y + 6); g.lineTo(e - 5, y + 6); g.lineTo(e, y + 14); g.closePath(); g.fill();
         return;
       }
       const v = z.v;
       g.fillStyle = farbe === "kritisch" ? (v.stand === "fertig" ? css("--ist-fertig") : v.kritisch ? farben.krit : farben.normal)
         : farbe === "sollist" ? css(AMPEL[v.abw?.ampel || (v.stand === "fertig" ? "fertig" : "offen")])
-        : farbe === "abschnitt" ? css(ABS[(parseInt(v.abschnitt.split(" BA").pop(), 10) - 1) % 6])
+        : farbe === "abschnitt" ? css(ABS[(parseInt(v.abschnitt.split(" BA").pop(), 10) - 1) % 6] ?? "--ohne-abschnitt")
         : css(ABS[Math.max(0, GRP.indexOf(v.gruppe))]);
-      g.fillRect(a, y + 4, Math.max(3, e - a - 1), 12);
-      if (v.fortschritt) { g.fillStyle = farben.fort; g.fillRect(a, y + 8, (e - a - 1) * Math.min(100, v.fortschritt) / 100, 4); }
-      if (v.nichtVor) { g.fillStyle = css("--fg"); g.fillText("📌", xVon(v.nichtVor) - 6, y + 14); }
-      if (px() >= 9) { g.fillStyle = css("--fg-2"); g.font = "11px system-ui, sans-serif"; g.fillText(v.pfad ? v.name : `${v.gewerk}`, e + 4, y + 14); }
+      g.fillRect(a, y + 3, Math.max(3, e - a - 1), 11);
+      if (v.fortschritt) { g.fillStyle = farben.fort; g.fillRect(a, y + 7, (e - a - 1) * Math.min(100, v.fortschritt) / 100, 3); }
+      if (v.nichtVor) { g.fillStyle = css("--ink"); g.fillText("📌", xVon(v.nichtVor) - 6, y + 13); }
+      if (px() >= 9) { g.fillStyle = css("--ink-muted"); g.font = `11px ${css("--font-ui")}`; g.fillText(v.pfad ? v.name : `${v.gewerk}`, e + 4, y + 13); }
       balken.push({ z, v, a, e, y });
     });
     // link arrows (finish/start ends by type)
@@ -488,9 +499,9 @@ export function montiereTerminplan(wurzel, kern) {
       const p = pos.get(l.von);
       if (!p) continue;
       const typ = l.typ || "EA";
-      const x1 = typ[0] === "E" ? p.e : p.a, y1 = p.y + 10;
-      const x2 = typ[1] === "A" ? b.a : b.e, y2 = b.y + 10;
-      g.strokeStyle = g.fillStyle = l.art === "kolonne" ? css("--fg-3") : (b.v.kritisch && p.v.kritisch && farbe === "kritisch" ? farben.krit : css("--fg-2"));
+      const x1 = typ[0] === "E" ? p.e : p.a, y1 = p.y + 8;
+      const x2 = typ[1] === "A" ? b.a : b.e, y2 = b.y + 8;
+      g.strokeStyle = g.fillStyle = l.art === "kolonne" ? css("--ink-faint") : (b.v.kritisch && p.v.kritisch && farbe === "kritisch" ? farben.krit : css("--ink-muted"));
       g.setLineDash(l.art === "kolonne" ? [3, 3] : []);
       g.beginPath(); g.moveTo(x1, y1);
       const xm = typ[1] === "A" ? Math.max(x1 + 6, x2 - 6) : Math.max(x1, x2) + 6;
@@ -544,9 +555,9 @@ export function montiereTerminplan(wurzel, kern) {
     ziehen.dx = x - ziehen.x0;
     const g = gc.getContext("2d"); gantt();
     const { b } = ziehen;
-    g.save(); g.globalAlpha = 0.45; g.fillStyle = css("--fg");
-    if (ziehen.art === "verschieben") g.fillRect(b.a + ziehen.dx, b.y + 4, b.e - b.a, 12);
-    else g.fillRect(b.a, b.y + 4, Math.max(px(), b.e - b.a + ziehen.dx), 12);
+    g.save(); g.globalAlpha = 0.45; g.fillStyle = css("--ink");
+    if (ziehen.art === "verschieben") g.fillRect(b.a + ziehen.dx, b.y + 3, b.e - b.a, 11);
+    else g.fillRect(b.a, b.y + 3, Math.max(px(), b.e - b.a + ziehen.dx), 11);
     g.restore();
   });
   gc.addEventListener("pointerup", () => {
@@ -765,8 +776,6 @@ export function montiereTerminplan(wurzel, kern) {
   $(".tp-kolonnen").onchange = (e) => { kolonnenZeigen = e.target.checked; gantt(); };
   $(".tp-auf").onclick = () => { zu.clear(); neu(); };
   $(".tp-zu").onclick = () => { for (const z of alleZeilen) if (z.art === "summe" && z.ebene >= 1) zu.add(z.schluessel); neu(); };
-  $(".tp-undo").onclick = () => kern.rueckgaengig();
-  $(".tp-redo").onclick = () => kern.wiederholen();
   $(".tp-status").onchange = (e) => { try { kern.setzeStatusdatum(e.target.value || null); } catch (err) { meldung(err.message, true); } };
   $(".tp-status-stichtag").onclick = () => kern.setzeStatusdatum(kern.isoBei(Math.max(0, Math.ceil(kern.zeit) - 1)));
   $(".tp-status-weg").onclick = () => kern.setzeStatusdatum(null);
@@ -807,7 +816,6 @@ export function montiereTerminplan(wurzel, kern) {
   $(".tp-fb-weg").onclick = () => kern.fruehesterBeginnEntfernen();
   function leisteStand() {
     const z = kern.zustand;
-    $(".tp-undo").disabled = !kern.verlauf.rueckgaengig; $(".tp-redo").disabled = !kern.verlauf.wiederholen;
     $(".tp-reset").disabled = !Object.keys(z.aenderungen).length;
     $(".tp-status").value = z.statusdatum || "";
     $(".tp-status-weg").disabled = !z.statusdatum;
@@ -850,6 +858,7 @@ export function montiereTerminplan(wurzel, kern) {
   }
   kern.on("plan", neu);
   kern.on("verlauf", leisteStand);
+  kern.on("thema", () => gantt());
   kern.on("tabelle", () => { kopfBauen(); neu(); });
   kern.on("zeit", () => { cursor(); if (filter === "laufend") neu(); });
   kern.on("fehler", (f) => meldung(f, true));

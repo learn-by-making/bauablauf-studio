@@ -6,7 +6,8 @@
 //
 //   montiereDruck(kern)
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+import { esc, datumLang } from "../tabelle.js";
+
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
 export const PAPIER = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594] };  // landscape, mm
 const TAG = 864e5;
@@ -18,7 +19,7 @@ const tagDatum = (iso) => new Date(iso + "T00:00:00Z");
  */
 export function druckSeiten(kern, { papier = "A3", von, bis, spalten, titel = "", gliederung = true } = {}) {
   const t = kern.t, p = kern.plan, [W, H] = PAPIER[papier] || PAPIER.A3, E = 4;
-  const U = kern.umgebung(), farbe = (v) => (v.stand === "fertig" ? css("--ist-fertig") : v.kritisch ? css("--krit") : css("--balken"));
+  const U = kern.umgebung(), farbe = (v) => (v.stand === "fertig" ? css("--ist-fertig") : v.kritisch ? css("--warn") : css("--balken"));
   von = von || p.start; bis = bis || p.ende;
   const R = 10 * E, kopfH = 20 * E, fussH = 10 * E, skalaH = 9 * E, zeileH = 4.6 * E, schrift = 2.3 * E;
   // rows: by section › storey (summaries) or flat
@@ -108,7 +109,7 @@ export function druckSeiten(kern, { papier = "A3", von, bis, spalten, titel = ""
       o.push(`<line x1="${xs}" x2="${xs}" y1="${y0}" y2="${y0 + teil.length * zeileH}" stroke="#2f5d8c" stroke-width="${0.5 * E}" stroke-dasharray="${2 * E} ${1.2 * E}"/>`);
     }
     const yf = H * E - R - 2 * E;
-    const leg = [[css("--balken"), t("dr.l.normal")], [css("--krit"), t("dr.l.kritisch")], [css("--ist-fertig"), t("dr.l.fertig")], ["#999", t("dr.l.basis")], ["#2f5d8c", t("dr.l.status")]];
+    const leg = [[css("--balken"), t("dr.l.normal")], [css("--warn"), t("dr.l.kritisch")], [css("--ist-fertig"), t("dr.l.fertig")], ["#999", t("dr.l.basis")], ["#2f5d8c", t("dr.l.status")]];
     let lx = R;
     for (const [f, n] of leg) { o.push(`<rect x="${lx}" y="${yf - 2.2 * E}" width="${5 * E}" height="${2.2 * E}" fill="${f}"/><text x="${lx + 6 * E}" y="${yf}" font-size="${schrift}">${esc(n)}</text>`); lx += (8 + n.length * 1.3) * E; }
     o.push(`<text x="${W * E - R}" y="${yf}" font-size="${schrift}" text-anchor="end">${esc(t("dr.seite", s + 1, Math.max(1, Math.ceil(zeilen.length / proSeite))))} · Bauablauf-Studio</text>`);
@@ -118,7 +119,7 @@ export function druckSeiten(kern, { papier = "A3", von, bis, spalten, titel = ""
   return seiten;
 }
 const kuerzen = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, Math.floor(n) - 1)) + "…" : String(s));
-const datumText = (kern, iso) => tagDatum(iso).toLocaleDateString(kern.locale(), { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+const datumText = (kern, iso) => datumLang({ kern }, iso);
 function isoWoche(d) {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));

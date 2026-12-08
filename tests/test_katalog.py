@@ -1,7 +1,7 @@
 """Checks the catalogue (bauablauf/katalog.py) on the two demo buildings Ziegelhof and Kastanienhof:
 every element gets a catalogue row (none by fallback), the Vergabeeinheit of each Ziegelhof element
 equals the one of the Los of its LV position, no plaster or ETICS under a paint row, railings under
-Metallbau, and the work steps keep today's 17 trades with their predecessors (app/engine.js NACH).
+Metallbau, and the work steps keep today's 17 trades with their predecessors (gewerke.NACH).
 
     pwsh -NoProfile -File scripts\\blender-einzeln.ps1 --python tests\\test_katalog.py
 
@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 import ifcopenshell  # noqa: E402
 
-from bauablauf import katalog  # noqa: E402
+from bauablauf import gewerke, katalog  # noqa: E402
 from bauablauf.analyse import analysieren  # noqa: E402
 
 FEHLER = []
@@ -64,10 +64,7 @@ def gemeinsam(a, modell):
 def main():
     print("== Arbeitsstufen")
     stufen = {s["name"]: s["nach"] for s in katalog.stufen_json()}
-    engine = (ROOT / "app" / "engine.js").read_text(encoding="utf-8")
-    block = engine[engine.index("export const NACH"):]
-    block = block[:block.index("};")]
-    nach = {g: re.findall(r'"([^"]+)"', v) for g, v in re.findall(r'"([^"]+)":\s*\[([^\]]*)\]', block)}
+    nach = gewerke.NACH  # the plan by trade (app/engine.js NACH is written from it, tests/test_gewerke.py)
     pruefe(len(nach) == 17 and all(g in stufen for g in nach), f"alle {len(nach)} Gewerke von heute sind Stufen")
     pruefe(all(set(v) <= set(stufen[g]) for g, v in nach.items()), "ihre Vorgänger aus NACH bleiben erhalten")
     pruefe(all(v in stufen for vs in stufen.values() for v in vs), "jeder Vorgänger ist eine Stufe")

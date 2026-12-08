@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { zahlLesen, datumLesen, tabelleLesen, tabelleSchreiben } from "../app/tabelle.js";
+import { zahlLesen, datumLesen, tabelleLesen, tabelleSchreiben, datumKurz, datumLang } from "../app/tabelle.js";
 import { erzeugeKern } from "../app/kern.js";
 
 const analyse = JSON.parse(readFileSync(new URL("../demo/analyse/eichenhain.json", import.meta.url), "utf8"));
@@ -143,4 +143,20 @@ test("Spaltensätze und CSV-Export für Excel", () => {
   // more columns from other modules (e.g. costs)
   k.spalteRegistrieren({ id: "kosten", titel: () => "Kosten", art: "zahl", wert: () => 1, text: () => "1 €" });
   assert.ok(k.spalte("kosten"));
+});
+
+test("the two date formats of the app, German and English (the one place for screen dates)", () => {
+  const de = { kern: { locale: () => "de-DE" } }, en = { kern: { locale: () => "en-GB" } };
+  assert.equal(datumKurz(de, "2027-04-09"), "09.04.27");
+  assert.equal(datumKurz(en, "2027-04-09"), "09/04/27");
+  assert.equal(datumLang(de, "2027-04-09"), "09.04.2027");
+  assert.equal(datumLang(en, "2027-04-09"), "09/04/2027");
+  // the day of the date, whatever the time zone of the machine; empty stays empty
+  assert.equal(datumLang(de, "2027-01-01"), "01.01.2027");
+  assert.equal(datumKurz(de, ""), "");
+  assert.equal(datumLang(en, null), "");
+  // the core uses the long format in its messages
+  const k = neuerKern({ sprache: "de" });
+  const v = k.plan.vorgaenge[0];
+  assert.throws(() => k.setzeIst(v.schluessel, { anfang: "2020-01-02" }), { message: `02.01.2020 liegt vor dem Baubeginn ${datumLang({ kern: k }, k.zustand.start)}.` });
 });

@@ -1,17 +1,19 @@
 // Algorithmic planning, what MS Project cannot do: the trade sequence as rules for all sections
-// and storeys at once (lags in working or calendar days), the line-of-balance chart (each trade a
-// line through sections and storeys: overtaking and congestion show at once), the crew load per
-// trade and week, and the conflict check (it reports, it changes nothing). Only the core.
+// and storeys at once (lags in working or calendar days), the takt plan (a box per takt area and
+// week in the trade colour: the trades run as a stair through the building) with the line-of-balance
+// chart as its second view (each trade a line through sections and storeys: overtaking and congestion
+// show at once), the crew load per trade and week, and the conflict check (it reports, it changes
+// nothing). Only the core.
 //
 //   montiereRegeln(el, kern) · montiereLinienplan(el, kern) · montiereAuslastung(el, kern) · montiereKonflikte(el, kern)
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
-// a colour per trade: the six section colours, then darker and lighter variants
-const FARBEN = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#7b4fc9", "#8a5a2b", "#0a8ea0", "#c0392b",
-  "#5b6f84", "#b5a000", "#d4529b", "#3d9970", "#ff851b", "#39cccc", "#85144b", "#605ca8"];
-// a colour per trade (or work step, cost group) in plan order
-const farbeVon = (kern, g) => FARBEN[Math.max(0, kern.gewerkListe().findIndex((x) => x.name === g || x.name === String(g).replace(/ \([^)]*\)$/, ""))) % FARBEN.length];
+import { taktmatrix, taktOrte } from "../taktmatrix.js";
+import { esc } from "../tabelle.js";
+
+// a token's value; a name without a value gets the faint ink (no fixed colour)
+const css = (v) => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue(v).trim() || s.getPropertyValue("--ink-faint").trim(); };
+// the trade colour of a work step: the one place in the core (kern.farbeVon, app/gewerkfarben.js), own colours included
+const farbeVon = (kern, g) => kern.farbeVon(g);
 
 /** The trade sequence as a table: predecessor → successor, link type, lag, working or calendar days. */
 export function montiereRegeln(wurzel, kern) {
@@ -60,24 +62,32 @@ export function montiereRegeln(wurzel, kern) {
   zeichnen();
 }
 
-/** Line-of-balance chart: locations (building, storey, section) up, time across, one line per trade. */
+const TAKTANSICHT = "bauablauf-studio:taktansicht";  // the chosen view, kept in the browser
+const ansichtLesen = () => { try { return localStorage.getItem(TAKTANSICHT) === "linienplan" ? "linienplan" : "taktplan"; } catch { return "taktplan"; } };
+
+/** The station Takt's main window: the takt plan (box matrix, the default) and the line-of-balance chart (locations
+ *  up, time across, one line per trade), switched in the window head; the choice is kept in the browser. */
 export function montiereLinienplan(wurzel, kern) {
   const t = kern.t;
   wurzel.classList.add("lp");
-  wurzel.innerHTML = `<div class="lp-kopf"><b>${t("lp.titel")}</b><span class="pn-hinweis">${t("lp.hinweis")}</span>
-    <label><input type="checkbox" class="lp-konflikte" checked> ${t("lp.konflikte")}</label></div>
+  wurzel.innerHTML = `<div class="lp-kopf" data-kopf><b class="lp-titel"></b>
+    <span class="tk-umschalter" role="group" aria-label="${t("tk.ansicht")}"><button data-a="taktplan">${t("tk.taktplan")}</button><button data-a="linienplan">${t("tk.linienplan")}</button></span>
+    <span class="pn-hinweis lp-hinweis"></span>
+    <label><input type="checkbox" class="lp-konflikte" checked> ${t("lp.konflikte")}</label>
+    <button class="link lp-verweis" data-fenster="hinweise"></button></div>
     <p class="pn-hinweis pn-nurskizze" hidden>${t("q.nurSkizze")}</p>
-    <div class="lp-flaeche"><canvas></canvas></div><div class="lp-legende"></div>`;
-  const c = wurzel.querySelector("canvas"), flaeche = wurzel.querySelector(".lp-flaeche");
-  let geo = null, zeigeKonflikte = true;
+    <div class="lp-flaeche"><canvas></canvas></div><div class="tk-flaeche" hidden></div><div class="lp-legende"></div>`;
+  const c = wurzel.querySelector("canvas"), flaeche = wurzel.querySelector(".lp-flaeche"), matrix = wurzel.querySelector(".tk-flaeche");
+  let geo = null, zeigeKonflikte = true, ansicht = ansichtLesen();
   function zeichnen() {
     const plan = kern.plan, nurSkizze = kern.quelle === "eigen";  // the line of balance belongs to the sketch's trade packages
     wurzel.querySelector(".pn-nurskizze").hidden = !nurSkizze;
-    flaeche.hidden = nurSkizze; wurzel.querySelector(".lp-legende").hidden = nurSkizze;
+    flaeche.hidden = nurSkizze || ansicht !== "linienplan"; wurzel.querySelector(".lp-legende").hidden = nurSkizze;
+    matrix.hidden = nurSkizze || ansicht !== "taktplan";
+    if (ansicht === "taktplan") { taktplanZeichnen(); return; }
     if (!plan || nurSkizze || !flaeche.clientWidth) return;
     const p = { ...plan, vorgaenge: plan.vorgaenge.filter((v) => !v.zusatz) };  // tasks without elements have no spot
-    const orte = [...new Map(p.vorgaenge.map((v) => [`${v.gebaeude}|${v.geschossIndex}|${v.abschnitt}`, v])).values()]
-      .sort((a, b) => b.gebaeude.localeCompare(a.gebaeude) || a.geschossIndex - b.geschossIndex || parseInt(a.abschnitt.split(" BA").pop()) - parseInt(b.abschnitt.split(" BA").pop()));
+    const orte = taktOrte(p);  // the takt areas, in the same order as the takt plan
     const ortIndex = new Map(orte.map((v, i) => [`${v.gebaeude}|${v.geschossIndex}|${v.abschnitt}`, i]));
     const L = 150, R = 12, O = 8, U = 24, Z = Math.max(16, Math.min(34, (flaeche.clientHeight - O - U) / orte.length));
     const B = flaeche.clientWidth, H = O + U + orte.length * Z, dpr = devicePixelRatio || 1;
@@ -85,13 +95,13 @@ export function montiereLinienplan(wurzel, kern) {
     const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, B, H);
     const x = (tag) => L + tag / Math.max(1, p.arbeitstage) * (B - L - R);
     const yOben = (i) => O + (orte.length - 1 - i) * Z;  // first location at the bottom
-    g.font = "11px system-ui, sans-serif";
+    g.font = `11px ${css("--font-ui")}`;
     orte.forEach((v, i) => {
-      g.fillStyle = i % 2 ? css("--bg-2") : css("--bg"); g.fillRect(L, yOben(i), B - L - R, Z);
-      g.fillStyle = css("--fg-2");
+      g.fillStyle = i % 2 ? css("--title-row") : css("--panel"); g.fillRect(L, yOben(i), B - L - R, Z);
+      g.fillStyle = css("--ink-muted");
       g.fillText(`${v.geschoss} · ${v.abschnitt.split(" ").pop()}`, 4, yOben(i) + Z / 2 + 4, L - 8);
     });
-    g.strokeStyle = css("--line"); g.fillStyle = css("--fg-3");
+    g.strokeStyle = css("--line-soft"); g.fillStyle = css("--ink-faint");
     const schritt = 5 * Math.max(1, Math.ceil(p.arbeitstage / 5 / Math.max(1, (B - L) / 60)));
     for (let d = 0; d <= p.arbeitstage; d += schritt) {
       g.beginPath(); g.moveTo(x(d), O); g.lineTo(x(d), H - U); g.stroke();
@@ -101,7 +111,7 @@ export function montiereLinienplan(wurzel, kern) {
     if (zeigeKonflikte) for (const k of kern.konflikte) if (k.art === "ort" && k.schwere === "warnung") {
       const v = p.vorgaenge.find((x2) => x2.schluessel === k.vorgaenge[0]);
       const i = ortIndex.get(`${v.gebaeude}|${v.geschossIndex}|${v.abschnitt}`);
-      g.fillStyle = "rgba(210,59,47,.22)"; g.fillRect(x(k.von), yOben(i), x(k.bis + 1) - x(k.von), Z);
+      g.save(); g.globalAlpha = 0.22; g.fillStyle = css("--warn"); g.fillRect(x(k.von), yOben(i), x(k.bis + 1) - x(k.von), Z); g.restore();
     }
     // per trade: a diagonal through each location, joined in takt order
     const gewerke = [...new Set(p.vorgaenge.map((v) => v.gewerk))];
@@ -120,7 +130,7 @@ export function montiereLinienplan(wurzel, kern) {
       }
     }
     g.lineWidth = 1;
-    const cx = x(kern.zeit); g.strokeStyle = css("--krit"); g.beginPath(); g.moveTo(cx, O); g.lineTo(cx, H - U); g.stroke();
+    const cx = x(kern.zeit); g.strokeStyle = css("--warn"); g.beginPath(); g.moveTo(cx, O); g.lineTo(cx, H - U); g.stroke();
     geo = { linien, x, L, B, R, p };
     wurzel.querySelector(".lp-legende").innerHTML = gewerke.map((gw) => `<span><i style="background:${farbeVon(kern, gw)}"></i>${esc(gw)}</span>`).join("");
   }
@@ -137,11 +147,93 @@ export function montiereLinienplan(wurzel, kern) {
     const l = geo.linien.find((x) => mx >= x.x1 - 3 && mx <= x.x2 + 3 && my >= x.y1 - 3 && my <= x.y2 + 3);
     c.title = l ? `${l.v.name}\n${kern.datumBei(l.v.tagAnfang)} – ${kern.datumBei(l.v.tagEnde)}` : "";
   });
+  // ---- the takt plan: rows = takt areas (the first at the bottom), columns = the weeks of the crew load ----
+  let tk = null;  // { m, zelle (px) } of the last drawing
+  const legendeZeigen = (plan) => {
+    const gewerke = [...new Set(plan.vorgaenge.filter((v) => !v.zusatz).map((v) => v.gewerk))];
+    wurzel.querySelector(".lp-legende").innerHTML = gewerke.map((gw) => `<span><i style="background:${farbeVon(kern, gw)}"></i>${esc(gw)}</span>`).join("");
+  };
+  function taktplanZeichnen() {
+    const plan = kern.plan, a = kern.auslastung;
+    if (!plan || !a || kern.quelle === "eigen") return;
+    const m = taktmatrix(plan, a.wochen, kern.tagBei);
+    // conflicts at the same spot (as the red area of the line-of-balance chart): per takt area the working days
+    const konflikt = new Map();
+    if (zeigeKonflikte) for (const k of kern.konflikte) if (k.art === "ort" && k.schwere === "warnung") {
+      const v = plan.vorgaenge.find((x) => x.schluessel === k.vorgaenge[0]);
+      if (!v) continue;
+      const s = `${v.gebaeude}|${v.geschossIndex}|${v.abschnitt}`;
+      konflikt.set(s, [...(konflikt.get(s) || []), [k.von, k.bis]]);
+    }
+    const L = 150, breite = Math.max(0, (matrix.clientWidth || wurzel.clientWidth) - L - 14);
+    const zelle = Math.max(14, Math.floor(breite / Math.max(1, m.wochen.length)));
+    const datum = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString(kern.locale(), { timeZone: "UTC", day: "2-digit", month: "2-digit" });
+    const ortName = (o) => `${o.geschoss} · ${o.abschnitt.split(" ").pop()}`;
+    // the head: the date of a week's Monday as in the crew load, one label per group of weeks wide enough for it
+    const je = Math.max(1, Math.ceil(42 / zelle));
+    const kopf = m.wochen.filter((_, j) => j % je === 0).map((w, g) => `<th colspan="${Math.min(je, m.wochen.length - g * je)}" title="${esc(w.von)}">${datum(w.von)}</th>`).join("");
+    const zeilen = m.orte.map((o, i) => {
+      const zk = konflikt.get(o.schluessel) || [];
+      return `<tr><th class="tk-ort" title="${esc(o.gebaeude)}">${esc(ortName(o))}</th>${m.zellen[i].map((z, j) => {
+        if (!z.length) return "<td></td>";
+        const w = m.wochen[j], gewerke = [...new Set(z.map((x) => x.vorgang.gewerk))];
+        const n = gewerke.length, streifen = gewerke.map((g, s) => `${farbeVon(kern, g)} ${(s / n * 100).toFixed(2)}% ${((s + 1) / n * 100).toFixed(2)}%`).join(",");
+        const warn = zk.some(([von, bis]) => von <= w.b && bis >= w.a);
+        const titel = z.map((x) => `${x.vorgang.gewerk} · ${ortName(o)}\n${kern.datumBei(x.vorgang.tagAnfang)} – ${kern.datumBei(x.vorgang.tagEnde)}`).join("\n\n");
+        return `<td data-i="${i}" data-j="${j}" class="tk-voll${warn ? " tk-warn" : ""}" style="background:linear-gradient(90deg,${streifen})" title="${esc(titel)}"></td>`;
+      }).join("")}</tr>`;
+    }).reverse().join("");  // the first takt area at the bottom
+    matrix.innerHTML = `<div class="tk-rahmen" style="--tk-zelle:${zelle}px;--tk-ort:${L}px"><table class="tk-tabelle"><thead><tr><th class="tk-ort"></th>${kopf}</tr></thead>
+      <tbody>${zeilen}</tbody></table><div class="tk-stichtag"></div></div>`;
+    // the cells' borders and the place column's padding add to the widths: narrow the boxes until the table fits
+    // (never below 14 px, then the area scrolls)
+    const rahmen = matrix.querySelector(".tk-rahmen"), platz = matrix.clientWidth;
+    let z = zelle;
+    while (platz && z > 14 && rahmen.offsetWidth > platz) {
+      z = Math.max(14, z - Math.max(1, Math.ceil((rahmen.offsetWidth - platz) / Math.max(1, m.wochen.length))));
+      rahmen.style.setProperty("--tk-zelle", `${z}px`);
+    }
+    tk = { m, zelle: z, L };
+    stichtagZeigen();
+    legendeZeigen(plan);
+  }
+  // the cut-off date: a vertical line through the week it lies in, at its share of the week's working days
+  function stichtagZeigen() {
+    const linie = matrix.querySelector(".tk-stichtag"), kopf = matrix.querySelector("tbody td");
+    if (!tk || !linie || !kopf) return;
+    const z = kern.zeit, j = tk.m.wochen.findIndex((w) => z < w.b + 1);
+    const w = tk.m.wochen[j < 0 ? tk.m.wochen.length - 1 : j], tage = Math.max(1, w.b - w.a + 1);
+    const anteil = j < 0 ? 1 : Math.max(0, Math.min(1, (z - w.a) / tage));
+    linie.style.left = `${kopf.offsetLeft + ((j < 0 ? tk.m.wochen.length - 1 : j) + anteil) * kopf.offsetWidth}px`;
+  }
+  matrix.addEventListener("click", (ev) => {
+    const td = ev.target.closest("td.tk-voll");
+    if (!td || !tk) return;
+    const z = tk.m.zellen[+td.dataset.i][+td.dataset.j], gewerke = [...new Set(z.map((x) => x.vorgang.gewerk))];
+    const r = td.getBoundingClientRect(), g = gewerke[Math.min(gewerke.length - 1, Math.floor((ev.clientX - r.left) / r.width * gewerke.length))];
+    kern.waehle({ vorgaenge: z.filter((x) => x.vorgang.gewerk === g).map((x) => x.vorgang.schluessel), quelle: "taktplan" });
+  });
+  function ansichtSetzen(a) {
+    ansicht = a;
+    try { localStorage.setItem(TAKTANSICHT, a); } catch { /* private mode */ }
+    const titel = a === "taktplan" ? "tk" : "lp";
+    wurzel.querySelector(".lp-titel").textContent = t(`${titel}.titel`); wurzel.querySelector(".lp-hinweis").textContent = t(`${titel}.hinweis`);
+    wurzel.querySelectorAll(".tk-umschalter button").forEach((b) => { b.classList.toggle("an", b.dataset.a === a); b.setAttribute("aria-pressed", b.dataset.a === a); });
+    zeichnen();
+  }
+  wurzel.querySelectorAll(".tk-umschalter button").forEach((b) => { b.onclick = () => ansichtSetzen(b.dataset.a); });
   wurzel.querySelector(".lp-konflikte").onchange = (e) => { zeigeKonflikte = e.target.checked; zeichnen(); };
+  // the list of conflicts is in the window Hinweise; here a pointer with the number of warnings
+  const verweis = wurzel.querySelector(".lp-verweis");
+  verweis.onclick = () => kern.dienste.fenster?.oeffnen("hinweise");
+  const verweisZeigen = () => { verweis.textContent = `${t("lp.verweis", (kern.konflikte || []).filter((k) => k.schwere === "warnung").length)} →`; };
+  kern.on("plan", verweisZeigen); verweisZeigen();
   let geplant = false;
   const spaeter = () => { if (geplant) return; geplant = true; requestAnimationFrame(() => { geplant = false; zeichnen(); }); };
-  kern.on("plan", spaeter); kern.on("zeit", spaeter);
-  new ResizeObserver(spaeter).observe(flaeche);
+  kern.on("plan", spaeter); kern.on("thema", spaeter);
+  kern.on("zeit", () => (ansicht === "taktplan" ? stichtagZeigen() : spaeter()));
+  new ResizeObserver(spaeter).observe(flaeche); new ResizeObserver(spaeter).observe(matrix);
+  ansichtSetzen(ansicht);
 }
 
 /** Crew load: per trade and week the crews needed (most packages at once) against the crews it has. */

@@ -34,7 +34,7 @@ test("Kern: Regel „Estrich → Bodenbelag EA + 21 KT“ gilt für alle Abschni
   const k = neuerKern();
   const ende0 = k.plan.ende;
   const r = k.regeln().regeln;
-  // the default (T7): Estrich → Bodenbelag EA + 42 KT for drying, not a change of the user's
+  // the default: Estrich → Bodenbelag EA + 42 KT for drying, not a change of the user's
   assert.deepEqual(r.Bodenbelag, [{ vor: "Maler", typ: "EA", abstand: 0, einheit: "AT" }, { vor: "Estrich", typ: "EA", abstand: 42, einheit: "KT" }]);
   assert.deepEqual(k.regeln().geaendert, []);
   k.setzeRegel("Bodenbelag", [r.Bodenbelag[0], { vor: "Estrich", typ: "EA", abstand: 21, einheit: "KT" }]);

@@ -1,5 +1,5 @@
 // 3D view of the construction sequence: views (whole building, cutaway, storey plans,
-// collage), colours (status, section, trade group, Soll/Ist at the cut-off date), growing
+// collage), colours (status, section, trade group, trade, Soll/Ist at the cut-off date), growing
 // walls, drawing cut lines, picking elements (Ctrl+click for more) with feedback "fertig am" /
 // "begonnen am" for the site manager, and recording films. Talks only to the core (kern.js).
 //
@@ -11,12 +11,15 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GRUPPEN } from "../gewerke.js";
+import { esc } from "../tabelle.js";
+import { symbol } from "../symbole.js";
 
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
+// a token's value; a name without a value gets the faint ink (no fixed colour)
+const css = (v) => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue(v).trim() || s.getPropertyValue("--ink-faint").trim(); };
 const b64 = (s, Typ) => { const bin = atob(s); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Typ(buf.buffer); };
 const TRANSPARENT = { "IfcCovering.CEILING": 0.25, "IfcPlate.CURTAIN_PANEL": 0.28 };
 const ABSCHNITT_FARBEN = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
-const GRUPPEN = ["Rohbau", "Hülle", "TGA", "Innenausbau"];
 export const abschnittIndex = (a) => (parseInt(String(a).split(" BA").pop(), 10) - 1) % 6;
 
 export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, zeitleiste = true } = {}) {
@@ -24,11 +27,11 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   wurzel.classList.add("b3d");
   wurzel.innerHTML = `
     <canvas class="b3d-beschriftung"></canvas>
-    <div class="b3d-oben"${leisten ? "" : " hidden"}>
+    <div class="b3d-oben" data-kopf${leisten ? "" : " hidden"}>
       <div class="b3d-legende b3d-gruppe" data-gruppe="3d-legende"></div>
       <div class="b3d-werkzeug">
         <label class="b3d-gruppe" data-gruppe="3d-ansichtwahl">${t("3d.ansicht")} <select class="b3d-ansicht"></select></label>
-        <label class="b3d-gruppe" data-gruppe="3d-farbe">${t("3d.farbe")} <select class="b3d-farbe"><option value="status">${t("3d.f.status")}</option><option value="abschnitt">${t("3d.f.abschnitt")}</option><option value="gruppe">${t("3d.f.gruppe")}</option><option value="sollist">${t("3d.f.sollist")}</option></select></label>
+        <label class="b3d-gruppe" data-gruppe="3d-farbe">${t("3d.farbe")} <select class="b3d-farbe"><option value="status">${t("3d.f.status")}</option><option value="abschnitt">${t("3d.f.abschnitt")}</option><option value="gruppe">${t("3d.f.gruppe")}</option><option value="gewerk">${t("3d.f.gewerk")}</option><option value="sollist">${t("3d.f.sollist")}</option></select></label>
         <span class="b3d-gruppe" data-gruppe="3d-schalter"><label><input type="checkbox" class="b3d-wachsen" checked> ${t("3d.wachsen")}</label>
         <label><input type="checkbox" class="b3d-linien" checked> ${t("3d.linien")}</label></span>
       </div></div>
@@ -36,7 +39,10 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
       <b>${t("ab.zeichnen")}</b>
       <span class="b3d-richtung"><button data-r="x" class="an" title="${t("3d.senkrechtTitel")}">│ ${t("3d.senkrecht")}</button><button data-r="y" title="${t("3d.waagrechtTitel")}">─ ${t("3d.waagrecht")}</button></span>
       <span>${t("3d.zeichenHilfe")}</span>
+      <span>${t("3d.zeichenNavi")}</span>
+      <button class="b3d-draufsicht" title="${t("3d.draufsichtTitel")}">${t("3d.draufsicht")}</button>
       <span class="b3d-zeichen-info"></span>
+      <button class="b3d-loeschen" title="${t("3d.linieLoeschenTitel")}" disabled>${t("3d.linieLoeschen")}</button>
       <button class="b3d-fertig primaer">${t("3d.fertig")}</button>
     </div>
     <div class="b3d-melden" hidden>
@@ -48,7 +54,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
       <button data-art="offen">${t("3d.melden.offen")}</button>
       <span class="pn-hinweis">${t("3d.melden.hinweis")}</span>
     </div>
-    <div class="b3d-unten"${zeitleiste ? "" : " hidden"}><div class="b3d-zeit b3d-gruppe" data-gruppe="3d-zeitregler"><button class="b3d-play" title="${t("3d.abspielen")}">▶</button>
+    <div class="b3d-unten"${zeitleiste ? "" : " hidden"}><div class="b3d-zeit b3d-gruppe" data-gruppe="3d-zeitregler"><button class="b3d-play" title="${t("3d.abspielen")}">${symbol("abspielen")}</button>
       <input type="range" class="b3d-regler" min="0" max="100" step="0.1"><span class="b3d-datum">–</span></div></div>`;
   // the toolbars are groups a layout may move elsewhere (bausteine.js); look there too
   const gruppen = Object.fromEntries([...wurzel.querySelectorAll(".b3d-gruppe")].map((g) => [g.dataset.gruppe, g]));
@@ -177,21 +183,35 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   // ---- cut lines --------------------------------------------------------------------------------
   const linien = new THREE.Group();
   szene.add(linien);
-  function linienZeichnen() {
+  let gewaehlt = null;  // the cut line picked in drawing mode: { gebaeude, achse, c }
+  // the floor of the drawing view: per building the lowest storey (its bottom stroke is drawn there)
+  const BODEN = Object.fromEntries(A.gebaeude.map((g) => {
+    const h = A.geschosse.filter((s) => s.gebaeude === g.gebaeude).map((s) => s.hoehe);
+    return [g.gebaeude, h.length ? Math.min(...h) : g.min[2]];
+  }));
+  /** a cut line as drawn: a frame from just above the floor (BODEN) to above the roof, as pairs of points
+   *  (bottom, top, the two uprights). Seen from above, the top stroke lies off the line's floor point. */
+  function striche(gb, achse, c) {
+    const zu = BODEN[gb.gebaeude] + 0.05, zo = gb.max[2] + 0.3, p = [];
+    for (const zz of [zu, zo]) {
+      if (achse === "x") p.push(new THREE.Vector3(c, gb.min[1] - 1, zz), new THREE.Vector3(c, gb.max[1] + 1, zz));
+      else p.push(new THREE.Vector3(gb.min[0] - 1, c, zz), new THREE.Vector3(gb.max[0] + 1, c, zz));
+    }
+    return [[p[0], p[1]], [p[2], p[3]], [p[0], p[2]], [p[1], p[3]]];
+  }
+  function linienZeichnen(vorschau) {  // vorschau: lines being dragged, drawn without changing the kern
     linien.clear();
     if (!kern.plan) return;
-    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(css("--accent")) });
+    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(css("--akzent-daten")) });
+    // the picked line in its own colour, drawn over everything so the whole frame shows
+    const matWahl = new THREE.LineBasicMaterial({ color: new THREE.Color(css("--linie-gewaehlt")), depthTest: false });
     for (const gb of A.gebaeude) {
-      const r = kern.rasterVon(gb.gebaeude);
-      const zu = gb.min[2] + 0.05, zo = gb.max[2] + 0.3;
+      const r = vorschau?.[gb.gebaeude] || kern.rasterVon(gb.gebaeude);
       const strich = (achse, c) => {
-        const pts = [];
-        for (const zz of [zu, zo]) {
-          if (achse === "x") pts.push(new THREE.Vector3(c, gb.min[1] - 1, zz), new THREE.Vector3(c, gb.max[1] + 1, zz));
-          else pts.push(new THREE.Vector3(gb.min[0] - 1, c, zz), new THREE.Vector3(gb.max[0] + 1, c, zz));
-        }
-        pts.push(pts[0], pts[2], pts[1], pts[3]);
-        linien.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat));
+        const wahl = zeichenModus && gewaehlt?.gebaeude === gb.gebaeude && gewaehlt.achse === achse && gewaehlt.c === c;
+        const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(striche(gb, achse, c).flat()), wahl ? matWahl : mat);
+        if (wahl) l.renderOrder = 2;
+        linien.add(l);
       };
       r.x.forEach((c) => strich("x", c)); r.y.forEach((c) => strich("y", c));
     }
@@ -222,7 +242,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     return true;
   }
   function setzen(id) {
-    AKTIV.set(css("--aktiv")); MARK.set(css("--accent"));
+    AKTIV.set(css("--aktiv")); MARK.set(css("--akzent-daten"));
     const t = zeitJetzt(), auswahl = aufnahme ? new Set() : farbModus === "sollist" && kern.auswahl.quelle === "3d" ? kern.auswahl.direkt : kern.auswahl.elemente;
     const si = farbModus === "sollist" ? sollIstJetzt() : null, iso = si ? kern.isoBei(Math.max(0, Math.ceil(t) - 1)) : "";
     // a split element's pieces: picked as pieces, or (picked by its task) the pieces of the selected tasks, else all
@@ -250,8 +270,9 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
         if (!mesh.visible) continue;
         const anteil = Math.min(1, (t - a) / (e - a));
         mesh.scale.z = wachsen && o.waechst ? Math.max(0.02, anteil) : 1;
-        if (farbModus === "abschnitt") mesh.material.color.set(css(ABSCHNITT_FARBEN[abschnittIndex(v.abschnitt)]));
+        if (farbModus === "abschnitt") mesh.material.color.set(css(ABSCHNITT_FARBEN[abschnittIndex(v.abschnitt)] ?? "--ohne-abschnitt"));
         else if (farbModus === "gruppe") mesh.material.color.set(css(ABSCHNITT_FARBEN[Math.max(0, GRUPPEN.indexOf(v.gruppe))]));
+        else if (farbModus === "gewerk") mesh.material.color.set(gewerkFarbe(v.gewerk));
         else mesh.material.color.copy(anteil < 1 ? TMP.copy(AKTIV).lerp(farbe, anteil * 0.6) : farbe);
       }
       if (markiert(o)) mesh.material.emissive.copy(MARK).multiplyScalar(0.55);
@@ -286,11 +307,13 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     for (const k of liste) {
       const s = skala * (k.w > 0.5 * breit ? 1 : 0.62);
       const y = k.y + (k.y === 0 ? obenFrei : 0);
-      ctx.fillStyle = "rgba(20,20,20,.85)";
-      ctx.font = `600 ${Math.round(26 * s)}px system-ui, sans-serif`;
-      ctx.fillText(kern.plan ? kern.datumBei(zeitJetzt()) : "", k.x + 18 * s, y + 14 * s);
-      ctx.font = `${Math.round(17 * s)}px system-ui, sans-serif`;
-      ctx.fillText(ansichtVon(k.ansicht).label, k.x + 18 * s, y + 48 * s);
+      // ink with a halo in the window colour: readable on the light ground and on the dark stage
+      ctx.fillStyle = css("--ink"); ctx.strokeStyle = css("--panel"); ctx.lineJoin = "round";
+      const schreibe = (text, x, yy, breite) => { ctx.lineWidth = breite; ctx.strokeText(text, x, yy); ctx.fillText(text, x, yy); };
+      ctx.font = `600 ${Math.round(26 * s)}px ${css("--font-ui")}`;
+      schreibe(kern.plan ? kern.datumBei(zeitJetzt()) : "", k.x + 18 * s, y + 14 * s, 4 * s);
+      ctx.font = `${Math.round(17 * s)}px ${css("--font-ui")}`;
+      schreibe(ansichtVon(k.ansicht).label, k.x + 18 * s, y + 48 * s, 3 * s);
     }
     ctx.restore();
   }
@@ -320,6 +343,13 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   new ResizeObserver(groesse).observe(wurzel);
   steuer.addEventListener("change", neuZeichnen);
 
+  // colour mode "gewerk": the task's trade (its work step; in the plan by cost group its cost group), as in the
+  // line-of-balance chart; the legend lists the trades with elements in the model, in the order of work
+  const gewerkFarbe = (g) => kern.farbeVon(g);  // the one place, own colours included
+  const gewerkeImModell = () => {
+    const da = new Set(kern.plan.vorgaenge.filter((v) => v.elemente.length).map((v) => v.gewerk));
+    return kern.gewerkListe().map((x) => x.name).filter((g) => da.has(g));
+  };
   function legende() {
     const l = $(".b3d-legende");
     if (!l || !kern.plan) return;
@@ -328,9 +358,11 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     if (farbModus === "abschnitt") e = [...new Set(kern.plan.abschnitte.map((a) => "BA" + a.split(" BA").pop()))]
       .sort((a, b) => parseInt(a.slice(2)) - parseInt(b.slice(2))).map((b) => [ABSCHNITT_FARBEN[(parseInt(b.slice(2)) - 1) % 6], b]);
     if (farbModus === "gruppe") e = GRUPPEN.map((g, i) => [ABSCHNITT_FARBEN[i], g]);
+    if (farbModus === "gewerk") e = gewerkeImModell().map((g) => [gewerkFarbe(g), g]);
     if (farbModus === "sollist") e = [...Object.entries(SOLLIST).map(([k, v]) => [v, t("ampel." + k)]),
       [null, kern.basisplan ? t("3d.sollistSoll", kern.basisplan.name) : t("3d.sollistOhne")]];
-    l.innerHTML = e.map(([v, t]) => `<span>${v ? `<i style="background:var(${v})"></i>` : ""}${t}</span>`).join("");
+    // a token (--aktiv) or a trade colour, which is a datum and not a token
+    l.innerHTML = e.map(([v, t]) => `<span>${v ? `<i style="background:${v.startsWith("--") ? `var(${v})` : v}"></i>` : ""}${esc(t)}</span>`).join("");
   }
 
   // ---- controls ------------------------------------------------------------------------------------
@@ -346,7 +378,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   {
     $(".b3d-play").onclick = () => kern.abspielen();
     $(".b3d-regler").oninput = (e) => kern.setzeZeit(+e.target.value);
-    kern.on("abspielen", (an) => { $(".b3d-play").textContent = an ? "❚❚" : "▶"; });
+    kern.on("abspielen", (an) => { $(".b3d-play").innerHTML = symbol(an ? "anhalten" : "abspielen"); });
   }
   function setzeAnsicht(id) {
     aktuelleAnsicht = id;
@@ -387,23 +419,50 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   });
 
   // ---- drawing cut lines -------------------------------------------------------------------------------
-  let zeichenModus = false, richtung = "x", ziehen = null, farbeVorher = "status", ansichtVorher = "gesamt";
+  let zeichenModus = false, richtung = "x", ziehen = null, rechts = null, farbeVorher = "status", ansichtVorher = "gesamt";
+  const TREFFER_PX = 8, KLICK_PX = 4;  // a line is hit this close to where it is drawn; a press that moves less is a click
   const tragend = objekte.filter((o) => (o.el.klasse === "IfcWall" && o.el.gewerk.startsWith("Rohbau")) || o.el.klasse === "IfcColumn");
   const raster = {};
-  function bodenpunkt(ev) {
+  /** the point under the pointer on the horizontal plane at height z */
+  function punktAuf(ev, z) {
     const r = renderer.domElement.getBoundingClientRect();
     maus.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     strahl.setFromCamera(maus, kamera);
     const p = new THREE.Vector3();
-    return strahl.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -lo.z), p) ? p : null;
+    return strahl.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p) ? p : null;
   }
-  const gebaeudeBei = (p) => A.gebaeude.find((g) => p.x >= g.min[0] - 1 && p.x <= g.max[0] + 1 && p.y >= g.min[1] - 1 && p.y <= g.max[1] + 1);
-  function linieBei(p, gb) {
-    const r = raster[gb.gebaeude], tol = Math.max(1, 0.02 * Math.max(gb.max[0] - gb.min[0], gb.max[1] - gb.min[1]));
+  /** the floor point under the pointer and its building: where the view ray meets the floor of a building's
+   *  lowest storey inside that building (the nearest to the eye), or null */
+  function bodenBei(ev) {
     let best = null;
-    for (const achse of ["x", "y"]) r[achse].forEach((c, i) => {
-      const d = Math.abs((achse === "x" ? p.x : p.y) - c);
-      if (d < tol && (!best || d < best.d)) best = { achse, i, d };
+    for (const gb of A.gebaeude) {
+      const p = punktAuf(ev, BODEN[gb.gebaeude]);
+      if (!p || p.x < gb.min[0] - 1 || p.x > gb.max[0] + 1 || p.y < gb.min[1] - 1 || p.y > gb.max[1] + 1) continue;
+      const d = p.distanceTo(kamera.position);
+      if (!best || d < best.d) best = { p, gb, d };
+    }
+    return best;
+  }
+  /** the cut line under the pointer, measured in the picture: the nearest of its drawn strokes within
+   *  TREFFER_PX, with the height of the nearest point (a drag moves the line at that height) */
+  function linieBei(ev) {
+    const r = renderer.domElement.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const imBild = (v) => { const q = v.clone().project(kamera); return [(q.x + 1) / 2 * r.width, (1 - q.y) / 2 * r.height]; };
+    // a stroke with one end behind the eye is cut at the near plane, the part in front can be hit
+    const vorn = (v) => -v.clone().applyMatrix4(kamera.matrixWorldInverse).z - kamera.near * 1.01;
+    let best = null;
+    for (const gb of A.gebaeude) for (const achse of ["x", "y"]) raster[gb.gebaeude][achse].forEach((c, i) => {
+      for (let [a, b] of striche(gb, achse, c)) {
+        const da = vorn(a), db = vorn(b);
+        if (da < 0 && db < 0) continue;
+        if (da < 0) a = a.clone().lerp(b, da / (da - db));
+        else if (db < 0) b = b.clone().lerp(a, db / (db - da));
+        const pa = imBild(a), pb = imBild(b);
+        const dx = pb[0] - pa[0], dy = pb[1] - pa[1], l2 = dx * dx + dy * dy;
+        const s = l2 ? Math.max(0, Math.min(1, ((mx - pa[0]) * dx + (my - pa[1]) * dy) / l2)) : 0;
+        const d = Math.hypot(pa[0] + s * dx - mx, pa[1] + s * dy - my);
+        if (d < TREFFER_PX && (!best || d < best.d)) best = { gb, achse, i, d, z: a.z + s * (b.z - a.z) };
+      }
     });
     return best;
   }
@@ -424,61 +483,112 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     }).join(" · ") + (kern.plan ? ` · ${t("3d.bauzeit", kern.plan.wochen)}` : "");
   }
   const uebernehmen = (gb) => kern.setzeRaster(gb.gebaeude, raster[gb.gebaeude]);
+  // the local copy follows the kern after every change, undo included
+  const rasterHolen = () => { for (const g of A.gebaeude) raster[g.gebaeude] = JSON.parse(JSON.stringify(kern.rasterVon(g.gebaeude))); };
+  /** pick a cut line (or none): highlighted, and the button „Linie löschen“ works on it */
+  function waehleLinie(l) {
+    gewaehlt = l ? { gebaeude: l.gb.gebaeude, achse: l.achse, c: raster[l.gb.gebaeude][l.achse][l.i] } : null;
+    $(".b3d-loeschen").disabled = !gewaehlt;
+    linienZeichnen(zeichenModus ? raster : undefined); neuZeichnen();
+  }
+  // the picked line still there (undo, another change)? else nothing is picked
+  const gewaehltDa = () => gewaehlt && raster[gewaehlt.gebaeude]?.[gewaehlt.achse].includes(gewaehlt.c);
+  function linieLoeschen(l) {
+    raster[l.gb.gebaeude][l.achse].splice(l.i, 1);
+    if (!gewaehltDa()) { gewaehlt = null; $(".b3d-loeschen").disabled = true; }  // another line deleted: the pick stays
+    uebernehmen(l.gb); zeichenInfo();
+  }
+  function gewaehlteLoeschen() {
+    if (!gewaehltDa()) return;
+    const gb = A.gebaeude.find((g) => g.gebaeude === gewaehlt.gebaeude);
+    linieLoeschen({ gb, achse: gewaehlt.achse, i: raster[gb.gebaeude][gewaehlt.achse].indexOf(gewaehlt.c) });
+  }
+  /** looking straight down on the middle, as when the drawing mode starts (button „Draufsicht“) */
+  function draufsicht() {
+    const hoch = radius / Math.tan(VFOV / 2);
+    kamera.position.set(mitte.x, mitte.y - hoch * 0.06, mitte.z + hoch);
+    steuer.target.copy(mitte); steuer.update();
+  }
   function zeichnenStarten() {
     if (zeichenModus) return;
-    zeichenModus = true;
-    for (const g of A.gebaeude) raster[g.gebaeude] = JSON.parse(JSON.stringify(kern.rasterVon(g.gebaeude)));
-    for (const g of A.gebaeude) uebernehmen(g);
+    zeichenModus = true; gewaehlt = null; $(".b3d-loeschen").disabled = true;
+    rasterHolen();  // entering changes nothing in the kern (no undo step); the first line switches to "manuell"
     farbeVorher = farbModus; farbModus = "abschnitt"; linienZeigen = true; ansichtVorher = aktuelleAnsicht;
     $(".b3d-farbe").value = "abschnitt"; $(".b3d-linien").checked = true;
     aktuelleAnsicht = geschossAnsichten.length ? geschossAnsichten[0].id : "gesamt";
     $(".b3d-ansicht").value = aktuelleAnsicht;
-    const hoch = radius / Math.tan(VFOV / 2);
-    kamera.position.set(mitte.x, mitte.y - hoch * 0.06, mitte.z + hoch);
-    steuer.target.copy(mitte); steuer.enableRotate = false; steuer.mouseButtons.RIGHT = null; steuer.update();
+    // the left button draws and drags; right turns (Shift + right pans), middle pans, the wheel zooms
+    steuer.mouseButtons.LEFT = null; steuer.mouseButtons.MIDDLE = THREE.MOUSE.PAN; steuer.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+    draufsicht();
     kern.setzeZeit(kern.plan.arbeitstage);
     wurzel.classList.add("b3d-zeichenmodus"); $(".b3d-zeichnen").hidden = false;
     legende(); zeichenInfo(); neuZeichnen();
   }
   function zeichnenBeenden() {
-    zeichenModus = false; ziehen = null;
+    zeichenModus = false; ziehen = null; rechts = null; gewaehlt = null; linienZeichnen();
     wurzel.classList.remove("b3d-zeichenmodus"); $(".b3d-zeichnen").hidden = true;
-    steuer.enableRotate = true; steuer.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+    steuer.mouseButtons.LEFT = THREE.MOUSE.ROTATE; steuer.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY; steuer.mouseButtons.RIGHT = THREE.MOUSE.PAN;
     farbModus = farbeVorher; $(".b3d-farbe").value = farbModus;
     setzeAnsicht(ansichtVorher === "collage" ? "gesamt" : ansichtVorher); legende();
   }
   const richtungSetzen = (r) => { richtung = r; wurzel.querySelectorAll(".b3d-richtung button").forEach((b) => b.classList.toggle("an", b.dataset.r === r)); };
   wurzel.querySelectorAll(".b3d-richtung button").forEach((b) => { b.onclick = () => richtungSetzen(b.dataset.r); });
   $(".b3d-fertig").onclick = zeichnenBeenden;
+  $(".b3d-loeschen").onclick = gewaehlteLoeschen;
+  $(".b3d-draufsicht").onclick = draufsicht;
   addEventListener("keydown", (ev) => {
     if (!zeichenModus) return;
     if (ev.key === "Escape") zeichnenBeenden();
     if (ev.key === "r" || ev.key === "R") richtungSetzen(richtung === "x" ? "y" : "x");
+    if ((ev.key === "Delete" || ev.key === "Backspace") && gewaehltDa() && !ev.target.closest?.("input,textarea,select")) {
+      ev.preventDefault(); gewaehlteLoeschen();
+    }
   });
   const raster05 = (v) => Math.round(v * 2) / 2;
   renderer.domElement.addEventListener("pointerdown", (ev) => {
     if (!zeichenModus) return;
-    const p = bodenpunkt(ev), gb = p && gebaeudeBei(p);
-    if (!gb) return;
-    const t = linieBei(p, gb);
-    if (ev.button === 2) { if (t) { raster[gb.gebaeude][t.achse].splice(t.i, 1); uebernehmen(gb); zeichenInfo(); } return; }
+    const t = linieBei(ev);
+    // right: pressed and dragged turns the view; released within KLICK_PX it deletes the line it was pressed on (pointerup)
+    if (ev.button === 2) { rechts = t && !ev.shiftKey ? { t, x: ev.clientX, y: ev.clientY, bewegt: false } : null; return; }
     if (ev.button !== 0) return;
+    // a line: a press without moving picks it, with moving drags it (pointermove, pointerup)
+    if (t) { ev.stopImmediatePropagation(); ziehen = { ...t, x: ev.clientX, y: ev.clientY, bewegt: false }; return; }
+    const boden_ = bodenBei(ev);  // where the view ray meets the floor of the drawing view
+    if (!boden_) return;
+    const { p, gb } = boden_;
     ev.stopImmediatePropagation();
-    if (t) { ziehen = { gb, ...t }; return; }
+    if (gewaehlt) waehleLinie(null);
     const c = raster05(richtung === "x" ? p.x : p.y);
     const [a, b] = richtung === "x" ? [gb.min[0], gb.max[0]] : [gb.min[1], gb.max[1]];
     if (c <= a + 0.5 || c >= b - 0.5) return;
+    // a line already on this 0.5 m step (beside the click by more pixels than TREFFER_PX on a small building): pick it
+    const da = raster[gb.gebaeude][richtung].indexOf(c);
+    if (da >= 0) { waehleLinie({ gb, achse: richtung, i: da }); return; }
     raster[gb.gebaeude][richtung].push(c); uebernehmen(gb); zeichenInfo();
   }, true);
   renderer.domElement.addEventListener("pointermove", (ev) => {
+    if (zeichenModus && rechts && Math.hypot(ev.clientX - rechts.x, ev.clientY - rechts.y) >= KLICK_PX) rechts.bewegt = true;  // once moved, a turn
     if (!zeichenModus || !ziehen) return;
-    const p = bodenpunkt(ev);
+    if (!ziehen.bewegt && Math.hypot(ev.clientX - ziehen.x, ev.clientY - ziehen.y) < KLICK_PX) return;
+    const p = punktAuf(ev, ziehen.z);  // at the height where the line was grabbed, so it stays under the pointer
     if (!p) return;
-    raster[ziehen.gb.gebaeude][ziehen.achse][ziehen.i] = raster05(ziehen.achse === "x" ? p.x : p.y);
-    kern.zustand.raster[ziehen.gb.gebaeude] = raster[ziehen.gb.gebaeude];  // live preview of the line
-    linienZeichnen(); neuZeichnen();
+    const liste = raster[ziehen.gb.gebaeude][ziehen.achse], alt = liste[ziehen.i];
+    liste[ziehen.i] = raster05(ziehen.achse === "x" ? p.x : p.y);
+    ziehen.bewegt = true;
+    if (gewaehlt?.gebaeude === ziehen.gb.gebaeude && gewaehlt.achse === ziehen.achse && gewaehlt.c === alt) gewaehlt.c = liste[ziehen.i];
+    linienZeichnen(raster); neuZeichnen();  // live preview; the kern changes only on release (one undo step)
   });
-  addEventListener("pointerup", () => { if (zeichenModus && ziehen) { const gb = ziehen.gb; ziehen = null; uebernehmen(gb); zeichenInfo(); } });
+  addEventListener("pointerup", (ev) => {
+    if (zeichenModus && rechts && ev.button === 2) {
+      const r = rechts; rechts = null;
+      if (!r.bewegt && Math.hypot(ev.clientX - r.x, ev.clientY - r.y) < KLICK_PX) linieLoeschen(r.t);
+      return;
+    }
+    if (!zeichenModus || !ziehen) return;
+    const z = ziehen; ziehen = null;
+    if (!z.bewegt) { waehleLinie(z); return; }
+    uebernehmen(z.gb); zeichenInfo();
+  });
   renderer.domElement.addEventListener("contextmenu", (ev) => { if (zeichenModus) ev.preventDefault(); });
   kern.dienste.zeichnen = { starten: zeichnenStarten, beenden: zeichnenBeenden, get aktiv() { return zeichenModus; } };
 
@@ -592,10 +702,12 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     for (const v of plan.vorgaenge) for (const id of v.elemente) if (!v.anteile?.[id]) elementVorgang.set(id, v);
     stueckeBauen(plan);  // the cuts can change with the plan
     $(".b3d-regler").max = plan.arbeitstage;
+    if (zeichenModus) { rasterHolen(); if (!gewaehltDa()) { gewaehlt = null; $(".b3d-loeschen").disabled = true; } }
     linienZeichnen(); legende(); if (zeichenModus) zeichenInfo(); neuZeichnen();
   }
   kern.on("plan", neuerPlan);
   kern.on("zeit", neuZeichnen);
+  kern.on("thema", () => { linienZeichnen(); neuZeichnen(); });  // Farben aus den Tokens neu lesen
   kern.on("auswahl", (a) => {
     neuZeichnen();
     if (a.quelle !== "3d" && a.elemente.size && !zeichenModus) {  // a task picked elsewhere: frame its elements
@@ -605,15 +717,30 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     }
   });
   kameraAuf(aktuelleAnsicht);
-  // deep link #farbe=sollist (also abschnitt, gruppe)
+  // deep link #farbe=sollist (also abschnitt, gruppe, gewerk)
   const farbeLink = new URLSearchParams(location.hash.slice(1)).get("farbe");
-  if (["status", "abschnitt", "gruppe", "sollist"].includes(farbeLink)) { farbModus = farbeLink; $(".b3d-farbe").value = farbeLink; }
+  if (["status", "abschnitt", "gruppe", "gewerk", "sollist"].includes(farbeLink)) { farbModus = farbeLink; $(".b3d-farbe").value = farbeLink; }
   if (kern.plan) neuerPlan(kern.plan);
-  /** colour mode "status" | "abschnitt" | "gruppe" | "sollist" */
+  /** colour mode "status" | "abschnitt" | "gruppe" | "gewerk" | "sollist" */
   function setzeFarbe(f) { farbModus = f; $(".b3d-farbe").value = f; legende(); neuZeichnen(); kern.melde("farbe", f); }
   /** show or hide the built-in toolbars (groups moved elsewhere stay where they are) */
   function zeigeLeisten(oben = true, unten = true) { wurzel.querySelector(".b3d-oben").hidden = !oben; wurzel.querySelector(".b3d-unten").hidden = !unten; }
-  const api = { setzeAnsicht, setzeFarbe, zeigeLeisten, gruppen, ansichten: ANSICHTEN, zeichnenStarten, get ansicht() { return aktuelleAnsicht; }, get farbe() { return farbModus; } };
+  /** the visible surface under a point of the window (client px): {x, y, z, oben: faces up}, or null; for the browser check */
+  function flaecheBei(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    maus.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    strahl.setFromCamera(maus, kamera);
+    const h = strahl.intersectObjects(alleObjekte().filter((o) => o.mesh.visible).map((o) => o.mesh), false).find((x) => !x.object.material.transparent);
+    if (!h) return null;
+    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    return { x: h.point.x, y: h.point.y, z: h.point.z, oben: n.z > 0.9 };
+  }
+  /** the floor point of the drawing view under a point of the window: {x, y, z, gebaeude}, or null; for the browser check */
+  function bodenpunktBei(clientX, clientY) {
+    const b = bodenBei({ clientX, clientY });
+    return b && { x: b.p.x, y: b.p.y, z: b.p.z, gebaeude: b.gb.gebaeude };
+  }
+  const api = { setzeAnsicht, setzeFarbe, zeigeLeisten, flaecheBei, bodenpunktBei, gruppen, ansichten: ANSICHTEN, zeichnenStarten, get ansicht() { return aktuelleAnsicht; }, get farbe() { return farbModus; } };
   kern.dienste.ansicht3d = api;  // views and colours from any layout's buttons (bausteine.js)
   return api;
 }

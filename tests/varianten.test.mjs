@@ -10,7 +10,7 @@ const lesen = (n) => JSON.parse(readFileSync(new URL(`../demo/analyse/${n}.json`
 const neuerKern = (n = "eichenhain") => erzeugeKern(lesen(n), { speichern: false, sprache: "de" });
 
 test("Automatisch variieren: alle Kombinationen, sortiert, ein Vorschlag, übernehmen ist ein Schritt", () => {
-  const k = neuerKern("kulturcampus");
+  const k = neuerKern("ziegelhof");
   const r = k.variieren({ maxAbschnitte: 4, kolonnen: [1, 2, 3] });
   const kombis = k.analyse.gebaeude.reduce((n, g) => n * g.optionen.filter((o) => o.k <= 4).length, 1) * 3;
   assert.equal(r.length, kombis);

@@ -1,4 +1,4 @@
-// An own schedule with element links (T3): the model's IfcWorkSchedule read by the analysis (Ziegelhof: the tasks of
+// An own schedule with element links: the model's IfcWorkSchedule read by the analysis (Ziegelhof: the tasks of
 // ziegelhof/termine.py), planned by the app with its calendar, actuals and baselines, switchable to the sketch.
 //   node --test tests/*.test.mjs
 import { test } from "node:test";

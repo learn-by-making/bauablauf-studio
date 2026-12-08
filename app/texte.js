@@ -39,17 +39,23 @@ const FEIERTAGE_EN = {
 };
 
 /** Version of the release (also in pyproject.toml and blender/bauablauf_addon/blender_manifest.toml). */
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 const HILFE_DE = `
   <h3>So arbeitest du mit dem Bauablauf-Studio</h3>
+  <h4>0 · Die Oberfläche</h4>
+  <ul><li><b>Kopfleiste</b>: ☰ (Projekt öffnen, speichern unter, Zwischenstand speichern, Sprache, Einstellungen, Anleitung, Über), die Stationen als Reiter; rechts ↶ ↷ (<kbd>Strg+Z</kbd>/<kbd>Strg+Y</kbd>, auf jeder Station), Speichern (<kbd>Strg+S</kbd>), Präsentation (<kbd>Esc</kbd> zurück), Hell/Dunkel, Vollbild.</li>
+  <li><b>Leisten</b>: links Modell-Gliederung, Szenarien, Ablage; rechts Eigenschaften, Hinweise (Modellprüfung, Konflikte), Anleitung (dort unten: Tipps an oder aus), Einstellungen (Darstellung: der Skin Standard, System OS, System MS oder Architekt, er ändert das Aussehen, nicht welche Teile es gibt und in welcher Ordnung; eigenes Logo für die linke Leiste; Gewerkfarben dieses Projekts, je Gewerk mit Farbfeld, Pipette und Zurücksetzen). Ein Symbol öffnet sein Fenster, das Schloss im Fensterkopf lässt das nächste darunter stapeln.</li>
+  <li>Jedes Hauptfenster hat seine Werkzeuge im Kopf; Selteneres im Terminplan steht unter <b>…</b>. Die Kästen in der rechten Spalte klappen mit einem Klick auf ihre Überschrift auf und zu. Auf der Station Filme zeigt der Vollbild-Knopf im Fensterkopf die Bühne ohne die Spalten.</li></ul>
   <h4>1 · Modell und Vorschau</h4>
   <ul><li><b>▶</b> spielt den Bauablauf ab; der Regler oder ein Klick in einen Zeitstrahl setzt den Stichtag.</li>
   <li><b>Ansicht</b>: Gesamt, Schnitt (Fassade offen), jedes Geschoss als Grundriss-Schnitt, Collage. Abhangdecken und Glas sind durchsichtig.</li>
-  <li><b>Farbe</b>: Status (grün = in Arbeit), Bauabschnitt, Gewerkgruppe. Maus: links drehen, rechts verschieben, Rad zoomen. Klick auf ein Bauteil wählt es und seinen Vorgang.</li></ul>
+  <li><b>Farbe</b>: Status (grün = in Arbeit), Bauabschnitt, Gewerkgruppe, Gewerk (jedes Gewerk in seiner Gewerkfarbe wie im Linienplan, die Legende nennt die Gewerke des Modells). Maus: links drehen, rechts verschieben, Rad zoomen. Klick auf ein Bauteil wählt es und seinen Vorgang.</li></ul>
   <h4>2 · Bauabschnitte, Kolonnen, Kalender, Leistungswerte</h4>
   <ol><li>Vorschlag ★ nehmen oder andere Teilung wählen.</li>
-  <li>Oder <b>✎ Schnittlinien zeichnen</b>: Draufsicht aufs Erdgeschoss, Richtung <b>│</b> / <b>─</b> (Taste <kbd>R</kbd>), <b>Klick</b> setzt, <b>Ziehen</b> verschiebt, <b>Rechtsklick</b> löscht, <kbd>Esc</kbd> fertig.</li>
+  <li>Oder <b>✎ Schnittlinien zeichnen</b>: Draufsicht aufs unterste Geschoss, Richtung <b>│</b> / <b>─</b> (Taste <kbd>R</kbd>), <b>Klick</b> setzt, <b>Ziehen</b> verschiebt, <kbd>Esc</kbd> fertig.</li>
+  <li>Löschen: eine Linie <b>anklicken</b> wählt sie (sie wird hervorgehoben), <kbd>Entf</kbd> oder <b>Linie löschen</b> löscht sie; ein <b>Rechtsklick</b> auf eine Linie löscht sie gleich. <kbd>Strg+Z</kbd> oder <b>↶</b> nimmt die letzte Linie zurück, auch nach „Fertig“.</li>
+  <li>Umsehen beim Zeichnen: <b>rechts ziehen</b> dreht, das <b>Rad</b> zoomt, <b>mittlere Taste</b> oder <kbd>Umschalt</kbd> + rechts schiebt; <b>Draufsicht</b> sieht wieder senkrecht von oben. Neue Linien liegen dort, wo der Mauszeiger den Boden des untersten Geschosses trifft.</li>
   <li>Die Leiste zeigt Abschnitte, geschnittene Wände/Stützen je Geschoss und die Bauzeit.</li>
   <li><b>Arbeitskalender</b>: Bundesland für die gesetzlichen Feiertage (Vorgabe Berlin) oder „nur Mo–Fr“; dazu Schließzeiten wie Betriebsferien oder Weihnachten bis Neujahr. An diesen Tagen wird nicht gearbeitet, das Ende verschiebt sich.</li>
   <li><b>Leistungswerte</b>: Leistung je Kolonne und Arbeitstag, je Gewerk und Einheit (z. B. m²/Tag). Dauer = Menge ÷ Leistung ÷ Kolonnen. ↺ stellt die Vorgabe wieder her.</li></ol>
@@ -62,19 +68,20 @@ const HILFE_DE = `
   <li>Export/Import <b>MS Project XML</b> (ProjectLibre, GanttProject, MS Project) mit dem Arbeitskalender; beim Import werden Dauern, Vorgänger, Einschränkungen, Ist-Daten und das Statusdatum übernommen.</li></ul>
   <h4>3a · Soll-Ist</h4>
   <ul><li>Spaltensatz <b>Soll-Ist</b>: Ist-Anfang, Ist-Ende, % oder <b>Ist-Menge</b> (z. B. 640 von 1.006 m²), Restdauer; dazu Basis-Ende, Abweichungen in Arbeitstagen und die <b>Ampel</b> (im Plan, verspätet, voraus, fertig). Filter <b>Verspätete Vorgänge</b>.</li>
-  <li><b>Statusdatum</b>: bis zum Ende dieses Tages gilt das Ist. Nicht erledigte Arbeit wird danach neu geplant, Nachfolger, kritischer Weg und Bauende folgen. Ist-Daten nach dem Statusdatum werden abgelehnt.</li>
-  <li><b>Ist-Daten importieren</b>: aus Excel einfügen oder CSV (Vorgang-Nr wie V012, Name oder Bauteil-GlobalId; Ist-Anfang; Ist-Ende; Menge/%), mit Vorschau.</li>
+  <li><b>Statusdatum</b> (im Terminplan unter <b>…</b>): bis zum Ende dieses Tages gilt das Ist. Nicht erledigte Arbeit wird danach neu geplant, Nachfolger, kritischer Weg und Bauende folgen. Ist-Daten nach dem Statusdatum werden abgelehnt.</li>
+  <li><b>Ist-Daten importieren</b> (unter <b>…</b>): aus Excel einfügen oder CSV (Vorgang-Nr wie V012, Name oder Bauteil-GlobalId; Ist-Anfang; Ist-Ende; Menge/%), mit Vorschau.</li>
   <li>3D, Farbe <b>Soll/Ist</b>: Bauteile nach dem Stand am Stichtag. Bauteile anklicken (<kbd>Strg</kbd>+Klick für mehrere), dann <b>fertig am</b> oder <b>begonnen am</b>: das setzt die Ist-Daten der Vorgänge.</li></ul>
   <h4>3b · Tabelle wie in Excel</h4>
   <ul><li><b>Spalten …</b>: ein-/ausblenden, ordnen, Spaltensätze merken, <b>eigene Spalten</b> (Text, Zahl, Datum, Auswahl), z. B. Nachunternehmer. Breite am Rand des Spaltenkopfs ziehen.</li>
   <li>Zellen markieren (Klick, <kbd>Umschalt</kbd>+Klick oder Ziehen; Klick auf den Spaltenkopf = ganze Spalte), <kbd>Strg+C</kbd> kopiert für Excel, <kbd>Strg+V</kbd> fügt aus Excel ein, <kbd>Strg+D</kbd> füllt nach unten, <kbd>Entf</kbd> leert. Jedes Einfügen ist ein Schritt für <kbd>Strg+Z</kbd>.</li>
   <li>Mehrere Zeilen wählen und <b>Gemeinsam ändern</b> (Dauer, Ist-Daten, eigene Spalte …). <b>CSV</b> lädt die sichtbare Tabelle für Excel herunter.</li></ul>
-  <h4>3c · Takt: Regeln, Linienplan, Konflikte, Auslastung</h4>
+  <h4>3c · Takt: Regeln, Taktplan, Linienplan, Konflikte, Auslastung</h4>
   <ul><li><b>Gewerkefolge (Regeln)</b>: Vorgänger, Art und Abstand je Gewerk, für alle Abschnitte und Geschosse auf einmal; Abstand in Arbeitstagen (AT) oder <b>Kalendertagen (KT)</b>, z. B. Estrich → Bodenbelag EA + 21 KT. Im Vorgänger-Feld geht auch <code>12+21 KT</code>.</li>
-  <li><b>Linienplan</b>: jedes Gewerk als Linie durch Abschnitte und Geschosse; rot hinterlegt = zwei Gewerke gleichzeitig am selben Ort.</li>
+  <li><b>Taktplan</b> (Standard): Zeilen = Taktbereiche (Gebäude · Geschoss · Bauabschnitt, der erste unten), Spalten = Wochen; jedes Kästchen in der Gewerkfarbe, mehrere Gewerke als Streifen; so laufen die Gewerke als Treppe durch das Gebäude. Rot umrandet = zwei Gewerke gleichzeitig am selben Ort, die senkrechte Linie ist der Stichtag. Zeigen nennt Gewerk, Ort, Anfang und Ende, ein Klick wählt den Vorgang. Lange Projekte rollen waagerecht, die Orte bleiben stehen.</li>
+  <li><b>Linienplan</b> (Umschalter <b>Taktplan · Linienplan</b> im Fensterkopf, der Browser merkt die Wahl): jedes Gewerk als Linie durch Abschnitte und Geschosse; rot hinterlegt = zwei Gewerke gleichzeitig am selben Ort. <b>Konflikte rot</b> gilt für beide Ansichten.</li>
   <li><b>Auslastung</b>: Kolonnen je Gewerk und Woche, rot umrandet = mehr Pakete als Kolonnen. <b>Konflikte</b> melden nur, sie ändern nichts; Klick springt hin.</li></ul>
   <h4>3d · Drucken und PDF</h4>
-  <ul><li><b>Drucken …</b> im Terminplan: A4, A3, A2 oder A1 quer, Zeitraum, Spalten, Titel; Kopf mit Stand, Statusdatum und Basisplan, Legende, Seitenzahlen. Im Druckdialog „Als PDF speichern“ und Ränder „keine“ wählen.</li></ul>
+  <ul><li><b>Drucken …</b> im Terminplan unter <b>…</b>: A4, A3, A2 oder A1 quer, Zeitraum, Spalten, Titel; Kopf mit Stand, Statusdatum und Basisplan, Legende, Seitenzahlen. Im Druckdialog „Als PDF speichern“ und Ränder „keine“ wählen.</li></ul>
   <h4>4 · Mengen</h4>
   <ul><li>Nach LV-Position (aus dem IFC-Kostenplan), Gewerk, Kostengruppe, Geschoss, Bauabschnitt oder IFC-Klasse; aufklappen bis zum Bauteil mit Herkunft der Menge.</li>
   <li><b>Leistungsstand zum Stichtag</b>: wie viel bis zum gewählten Tag gebaut ist. Klick markiert die Bauteile im 3D. CSV-Export für Listen → LV.</li></ul>
@@ -83,27 +90,34 @@ const HILFE_DE = `
   <li><b>S-Kurve</b>: Soll nach Basisplan, Soll aktuell, erbrachter Wert (aus den Ist-Daten), <b>Ist-Kosten</b> (Abschläge und Rechnungen je Los, OZ oder Vorgang). SPI und CPI zum Stichtag.</li>
   <li>Tabellen als CSV für Excel: Kostenverfolgung je Position, Vorgang, Los, Gewerk, KG; Mittelabfluss je Woche; <b>Leistungsmeldung</b> mit Los und OZ. Dieselben Tabellen schreibt das Blender-Add-on („Tabellen exportieren“) aus der Projektdatei.</li></ul>
   <h4>5 · Szenarien und Filme</h4>
-  <ul><li><b>Szenario merken</b> legt den Stand in die Vergleichstabelle (Bauende, Kolonnen, Spitze, Kosten, Kostenkurve); Klick lädt ihn. Ist-Daten, Basispläne, Preise und eigene Spalten bleiben dabei.</li>
+  <ul><li><b>Szenario merken</b> (linke Leiste, Szenarien) legt den Stand in die Vergleichstabelle (Bauende, Kolonnen, Spitze, Kosten, Kostenkurve); Klick lädt ihn. Ist-Daten, Basispläne, Preise und eigene Spalten bleiben dabei.</li>
   <li><b>Automatisch variieren</b>: alle Kombinationen aus Bauabschnitten und Kolonnen durchrechnen; ★ = kürzeste Bauzeit mit der gleichmäßigsten Auslastung, „übernehmen“ setzt sie.</li>
   <li>Filme <b>im Browser</b> (schnell) oder als <b>Blender-Render-Auftrag</b> (.bat, volle Qualität).</li></ul>
   <h4>6 · Projekt speichern und öffnen</h4>
   <ul><li><b>Projekt speichern</b> (<kbd>Strg+S</kbd>) lädt eine Datei <code>*.bauablauf.json</code> herunter: Bauabschnitte, Takt, Kolonnen, Baubeginn, Änderungen an Vorgängen, Ist-Daten und Statusdatum, Basispläne, eigene Spalten und Spaltensätze, gemerkte Szenarien, Leistungswerte und Kalender.</li>
-  <li><b>Projekt öffnen</b> liest so eine Datei wieder ein (rückgängig machbar). Gehört sie zu einem anderen Modell, fragt das Studio nach.</li>
+  <li><b>Zwischenstand speichern</b> (☰, <kbd>Strg+Umschalt+S</kbd>) lädt eine nummerierte Kopie als Sicherung herunter, etwa <code>Projekt Stand 03 2026-12-07.bauablauf.json</code>. Die Nummer zählt in der Projektdatei weiter, auch auf einem anderen Rechner; die Arbeitsdatei behält ihren Namen.</li>
+  <li><b>Projekt öffnen</b> liest so eine Datei wieder ein (rückgängig machbar). Gehört sie zu einem anderen Modell, fragt das Studio nach. Ihr Name wird der Name, unter dem <b>Speichern</b> danach herunterlädt; bei einem Zwischenstand ohne „Stand NN Datum“, so schreibt Speichern wieder die Arbeitsdatei. <b>Projekt speichern unter …</b> schlägt weiter den Namen des Modells vor.</li>
   <li>Alles bleibt auf diesem Rechner: nichts wird ins Internet geschickt. Der Stand wird zusätzlich im Browser gemerkt.</li>
-  <li><b>DE | EN</b> schaltet die Sprache um.</li></ul>
+  <li><b>DE | EN</b> im Menü ☰ schaltet die Sprache um.</li></ul>
   <h4 id="hilfe-ueber">7 · Über diese Version</h4>
   <p><b>Bauablauf-Studio ${VERSION} (Beta)</b>, ein freies Freizeitprojekt von learn-by-making, Lizenz GPL-3.0-or-later. Fremde Bausteine: three.js (MIT), siehe NOTICE.</p>
   <p><b>Haftungshinweis:</b> Das Programm wird ohne Gewährleistung bereitgestellt. Terminpläne, Dauern, Mengen und Kosten sind rechnerische Vorschläge aus dem Modell und aus Demo-Annahmen (Leistungswerte, Preise). Sie ersetzen keine fachliche Planung und Prüfung. Prüfe jedes Ergebnis, bevor du es verwendest. Die Demo-Gebäude und alle Preise sind erfunden.</p>`;
 
 const HILFE_EN = `
   <h3>How to work with Bauablauf-Studio</h3>
+  <h4>0 · The interface</h4>
+  <ul><li><b>Top bar</b>: ☰ (open project, save as, save checkpoint, language, settings, guide, about), the stations as tabs; on the right ↶ ↷ (<kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd>, on every station), save (<kbd>Ctrl+S</kbd>), presentation (<kbd>Esc</kbd> returns), light/dark, full screen.</li>
+  <li><b>Bars</b>: on the left model outline, scenarios, files; on the right properties, notes (model check, conflicts), guide (at its bottom: tips on or off), settings (appearance: the skin Standard, System OS, System MS or Architekt, which changes how things look, not which parts there are or their order; your own logo for the left bar; this project's trade colours, each trade with a colour field, eyedropper and reset). A symbol opens its window; the lock in the window head lets the next one stack below.</li>
+  <li>Each main window has its tools in the head; the rarer tools of the schedule are under <b>…</b>. The boxes in the right column fold and unfold with a click on their heading. On the station Filme the full-screen button in the window head shows the stage without the columns.</li></ul>
   <h4>1 · Model and preview</h4>
   <ul><li><b>▶</b> plays the construction sequence; the slider or a click into a timeline sets the cut-off date.</li>
   <li><b>View</b>: whole building, cutaway (façade open), every storey as a plan cut, collage. Suspended ceilings and glass are see-through.</li>
-  <li><b>Colour</b>: status (green = in progress), construction section, trade group. Mouse: left rotates, right pans, wheel zooms. Clicking an element selects it and its task.</li></ul>
+  <li><b>Colour</b>: status (green = in progress), construction section, trade group, trade (each trade in its trade colour as in the line-of-balance chart, the legend lists the model's trades). Mouse: left rotates, right pans, wheel zooms. Clicking an element selects it and its task.</li></ul>
   <h4>2 · Sections, crews, calendar, output rates</h4>
   <ol><li>Take the recommendation ★ or choose another split.</li>
-  <li>Or <b>✎ Draw cut lines</b>: top view of the ground floor, direction <b>│</b> / <b>─</b> (key <kbd>R</kbd>), <b>click</b> sets, <b>drag</b> moves, <b>right click</b> deletes, <kbd>Esc</kbd> done.</li>
+  <li>Or <b>✎ Draw cut lines</b>: top view of the lowest storey, direction <b>│</b> / <b>─</b> (key <kbd>R</kbd>), <b>click</b> sets, <b>drag</b> moves, <kbd>Esc</kbd> done.</li>
+  <li>Deleting: <b>click</b> a line to pick it (it is highlighted), <kbd>Del</kbd> or <b>Delete line</b> deletes it; a <b>right click</b> on a line deletes it at once. <kbd>Ctrl+Z</kbd> or <b>↶</b> takes back the last line, also after “Done”.</li>
+  <li>Looking around while drawing: <b>right drag</b> turns, the <b>wheel</b> zooms, the <b>middle button</b> or <kbd>Shift</kbd> + right pans; <b>Top view</b> looks straight down again. New lines lie where the pointer meets the floor of the lowest storey.</li>
   <li>The bar shows the sections, walls/columns cut per storey and the duration.</li>
   <li><b>Working calendar</b>: German state for the public holidays (default Berlin) or "Mon–Fri only"; plus closures such as company holidays or Christmas to New Year. No work is done on these days, so the end moves.</li>
   <li><b>Output rates</b>: output per crew and working day, per trade and unit (e.g. m²/day). Duration = quantity ÷ rate ÷ crews. ↺ restores the default.</li></ol>
@@ -116,19 +130,20 @@ const HILFE_EN = `
   <li>Export/import <b>MS Project XML</b> (ProjectLibre, GanttProject, MS Project) with the working calendar; import takes over durations, predecessors, constraints, actuals and the status date.</li></ul>
   <h4>3a · Planned and actual</h4>
   <ul><li>Column set <b>Planned/actual</b>: actual start, actual finish, % or <b>actual quantity</b> (e.g. 640 of 1,006 m²), remaining duration; plus baseline finish, variances in working days and the <b>traffic light</b> (on time, late, ahead, done). Filter <b>Late tasks</b>.</li>
-  <li><b>Status date</b>: up to the end of this day the actuals hold. Unfinished work is rescheduled after it; successors, the critical path and the end follow. Actuals after the status date are refused.</li>
-  <li><b>Import actuals</b>: paste from Excel or a CSV (task ID like V012, name or element GlobalId; actual start; actual finish; quantity/%), with a preview.</li>
+  <li><b>Status date</b> (in the schedule under <b>…</b>): up to the end of this day the actuals hold. Unfinished work is rescheduled after it; successors, the critical path and the end follow. Actuals after the status date are refused.</li>
+  <li><b>Import actuals</b> (under <b>…</b>): paste from Excel or a CSV (task ID like V012, name or element GlobalId; actual start; actual finish; quantity/%), with a preview.</li>
   <li>3D, colour <b>Planned/actual</b>: elements by their state at the cut-off date. Click elements (<kbd>Ctrl</kbd>+click for more), then <b>finished on</b> or <b>started on</b>: this sets the tasks' actuals.</li></ul>
   <h4>3b · A table like Excel</h4>
   <ul><li><b>Columns …</b>: show/hide, order, remember column sets, <b>own columns</b> (text, number, date, choice), e.g. subcontractor. Drag the edge of a column header for its width.</li>
   <li>Select cells (click, <kbd>Shift</kbd>+click or drag; a click on the column header = the whole column), <kbd>Ctrl+C</kbd> copies for Excel, <kbd>Ctrl+V</kbd> pastes from Excel, <kbd>Ctrl+D</kbd> fills down, <kbd>Del</kbd> clears. Each paste is one step for <kbd>Ctrl+Z</kbd>.</li>
   <li>Select several rows and <b>Edit together</b> (duration, actuals, own column …). <b>CSV</b> downloads the visible table for Excel.</li></ul>
-  <h4>3c · Takt: rules, line of balance, conflicts, crew load</h4>
+  <h4>3c · Takt: rules, takt plan, line of balance, conflicts, crew load</h4>
   <ul><li><b>Trade sequence (rules)</b>: predecessor, type and lag per trade, for all sections and storeys at once; lag in working days (wd) or <b>calendar days (cd)</b>, e.g. screed → floor finish FS + 21 cd. The predecessor cell also takes <code>12+21 cd</code>.</li>
-  <li><b>Line of balance</b>: each trade as a line through sections and storeys; red = two trades at the same spot at the same time.</li>
+  <li><b>Takt plan</b> (default): rows = takt areas (building · storey · section, the first at the bottom), columns = weeks; each box in the trade colour, several trades as stripes; so the trades run as a stair through the building. Red frame = two trades at the same spot at the same time, the vertical line is the cut-off date. Pointing names trade, spot, start and end, a click selects the task. Long projects scroll sideways, the spots stay in place.</li>
+  <li><b>Line of balance</b> (switch <b>Takt plan · Line of balance</b> in the window head, the browser keeps the choice): each trade as a line through sections and storeys; red = two trades at the same spot at the same time. <b>Conflicts in red</b> applies to both views.</li>
   <li><b>Crew load</b>: crews per trade and week, red frame = more packages than crews. <b>Conflicts</b> only report, they change nothing; a click jumps there.</li></ul>
   <h4>3d · Print and PDF</h4>
-  <ul><li><b>Print …</b> in the schedule: A4, A3, A2 or A1 landscape, period, columns, title; header with date, status date and baseline, legend, page numbers. In the print dialog choose "Save as PDF" and margins "none".</li></ul>
+  <ul><li><b>Print …</b> in the schedule under <b>…</b>: A4, A3, A2 or A1 landscape, period, columns, title; header with date, status date and baseline, legend, page numbers. In the print dialog choose "Save as PDF" and margins "none".</li></ul>
   <h4>4 · Quantities</h4>
   <ul><li>By bill-of-quantities position (from the IFC cost schedule), trade, cost group, storey, section or IFC class; expand down to the element with the source of its quantity.</li>
   <li><b>Progress at the cut-off date</b>: how much is built by the chosen day. A click marks the elements in 3D. CSV export for lists → bill of quantities.</li></ul>
@@ -137,14 +152,15 @@ const HILFE_EN = `
   <li><b>S-curve</b>: planned after the baseline, planned now, earned value (from the actuals), <b>actual cost</b> (payments and invoices per lot, item or task). SPI and CPI at the cut-off date.</li>
   <li>Tables as CSV for Excel: cost tracking per item, task, lot, trade, cost group; cash flow per week; <b>progress report</b> with lot and item. The Blender add-on writes the same tables from the project file ("Export tables").</li></ul>
   <h4>5 · Scenarios and films</h4>
-  <ul><li><b>Remember scenario</b> puts the current state into the comparison table (end, crews, peak, cost, cost curve); a click loads it. Actuals, baselines, prices and own columns stay.</li>
+  <ul><li><b>Remember scenario</b> (left bar, scenarios) puts the current state into the comparison table (end, crews, peak, cost, cost curve); a click loads it. Actuals, baselines, prices and own columns stay.</li>
   <li><b>Vary automatically</b>: plan every combination of sections and crews; ★ = shortest duration with the steadiest load, "take over" sets it.</li>
   <li>Films <b>in the browser</b> (fast) or as a <b>Blender render job</b> (.bat, full quality).</li></ul>
   <h4>6 · Save and open a project</h4>
   <ul><li><b>Save project</b> (<kbd>Ctrl+S</kbd>) downloads a file <code>*.bauablauf.json</code>: sections, takt, crews, start date, task changes, actuals and status date, baselines, own columns and column sets, remembered scenarios, output rates and calendar.</li>
-  <li><b>Open project</b> reads such a file back (can be undone). If it belongs to another model, the studio asks first.</li>
+  <li><b>Save checkpoint</b> (☰, <kbd>Ctrl+Shift+S</kbd>) downloads a numbered copy as a backup, e.g. <code>Project Stand 03 2026-12-07.bauablauf.json</code>. The number counts on in the project file, also on another computer; the working file keeps its name.</li>
+  <li><b>Open project</b> reads such a file back (can be undone). If it belongs to another model, the studio asks first. Its name becomes the name <b>Save</b> downloads under from then on; for a checkpoint without „Stand NN date“, so saving writes the working file again. <b>Save project as …</b> still proposes the model's name.</li>
   <li>Everything stays on this computer: nothing is sent over the internet. The state is also kept in the browser.</li>
-  <li><b>DE | EN</b> switches the language.</li></ul>
+  <li><b>DE | EN</b> in the ☰ menu switches the language.</li></ul>
   <h4 id="hilfe-ueber">7 · About this version</h4>
   <p><b>Bauablauf-Studio ${VERSION} (beta)</b>, a free spare-time project by learn-by-making, licence GPL-3.0-or-later. Third-party parts: three.js (MIT), see NOTICE.</p>
   <p><b>Disclaimer:</b> the program comes without any warranty. Schedules, durations, quantities and costs are calculated proposals from the model and from demo assumptions (output rates, prices). They do not replace professional planning and checking. Check every result before you use it. The demo buildings and all prices are fictional.</p>`;
@@ -223,11 +239,13 @@ export const TEXTE = {
 
     // project file
     "pj.speichern": "Projekt speichern", "pj.speichernTitel": "Ganzen Planungsstand als Datei *.bauablauf.json herunterladen (Strg+S)",
-    "pj.oeffnen": "Projekt öffnen", "pj.oeffnenTitel": "Projektdatei *.bauablauf.json öffnen (rückgängig machbar)",
+    "pj.oeffnen": "Projekt öffnen", "pj.speichernUnter": "Projekt speichern unter …", "pj.speichernUnterTitel": "Den Planungsstand unter einem eigenen Dateinamen herunterladen", "pj.speichernUnterFrage": "Dateiname (ohne .bauablauf.json):", "pj.oeffnenTitel": "Projektdatei *.bauablauf.json öffnen (rückgängig machbar)",
     "pj.anderesModell": "Diese Projektdatei gehört zu einem anderen Modell:",
     "pj.trotzdem": "Trotzdem öffnen? Vorgänge, die es hier nicht gibt, werden übergangen.",
     "pj.geoeffnet": (name, n) => `Projekt „${name}“ geöffnet${n ? `, ${n} Szenario(s)` : ""}. Strg+Z nimmt es zurück.`,
     "pj.nichtGeoeffnet": "Projekt nicht geöffnet.",
+    "pj.zwischenstand": "Zwischenstand speichern", "pj.zwischenstandTitel": "Eine nummerierte Kopie des Planungsstands als Sicherung herunterladen; die Arbeitsdatei bleibt (Strg+Umschalt+S)",
+    "pj.zwischenstandGespeichert": (name) => `Zwischenstand gespeichert: ${name} (im Download-Ordner).`,
     "pj.gespeichert": (name) => `Gespeichert: ${name} (im Download-Ordner).`,
 
     // schedule
@@ -268,7 +286,7 @@ export const TEXTE = {
     "fb.format": (f) => `Erwartet wird „Frühester Beginn“ von LV-Studio (lvstudio-fruehester-beginn/1), die Datei hat „${f}“.`,
     "fb.leer": "Die Datei nennt kein Los mit einem Datum „nicht vor“.",
     "tp.kolonneAuf": (liste) => `Zusätzlich Kolonnen-Folge auf Nr. ${liste}`,
-    "tp.zusatz": "Zusatzvorgänge …", "tp.zusatzTitel": "Vorgänge ohne Bauteile: Baustelleneinrichtung, Gerüst, Endreinigung, Abnahme — an- und ausschalten, Dauer ändern",
+    "tp.mehrTitel": "Weitere Werkzeuge: Statusdatum und Basisplan, Spalten, Import und Export, Drucken, Zusatzvorgänge", "tp.zusatz": "Zusatzvorgänge …", "tp.zusatzTitel": "Vorgänge ohne Bauteile: Baustelleneinrichtung, Gerüst, Endreinigung, Abnahme — an- und ausschalten, Dauer ändern",
     "tp.gl.zusatz": "Zusatzvorgänge", "tp.teil.boden": "Decke darunter",
     "zu.titel": "Zusatzvorgänge (ohne Bauteile)",
     "zu.hinweis": "Sie stehen im Gantt und im kritischen Weg, aber nicht im 3D-Modell. „Gerüst aufbauen“ wächst Geschoss für Geschoss mit dem Rohbau; seine Dauer ist der Nachlauf nach dem obersten Geschoss. „Gerüst vorhalten“ reicht vom Ende des Aufbaus bis zum Beginn des Abbaus. Ein Vorgang, dessen Lage keine Vorgänge findet (keine Fassade: kein Gerüst), fällt weg.",
@@ -394,14 +412,14 @@ export const TEXTE = {
     "sz.streuungTitel": "Standardabweichung der Pakete je Tag: kleiner = gleichmäßiger", "sz.uebernehmen": "übernehmen",
 
     // algorithmic planning: rules, line of balance, crew load, conflicts
-    "tp.kt": "KT", "schritt.takt": "takt", "ti.takt": "Takt", "box.regeln": "Gewerkefolge (Regeln)", "box.konflikte": "Konflikte",
+    "tp.kt": "KT", "ti.takt": "Takt", "box.regeln": "Gewerkefolge (Regeln)", "box.konflikte": "Konflikte",
     "st.konflikte": (n) => `${n} Konfl.`,
     "rg.hinweis": "Die Folge gilt für alle Abschnitte und Geschosse auf einmal. Abstand in Arbeitstagen (AT) oder Kalendertagen (KT), z. B. Estrich → Bodenbelag: EA + 21 KT Trocknung.",
     "rg.vor": "Vorgänger", "rg.nach": "Nachfolger", "rg.typ": "Art", "rg.abstand": "Abstand", "rg.at": "AT", "rg.kt": "KT",
     "rg.entfernen": "Regel entfernen", "rg.hinzu": "+ Regel", "rg.reset": "Alle Regeln auf Vorgabe",
     "rg.selbst": (g) => `„${g}“ kann nicht sein eigener Vorgänger sein.`,
     "lp.titel": "Linienplan (Weg-Zeit)", "lp.hinweis": "Jedes Gewerk ist eine Linie durch Abschnitte und Geschosse; flache Linien = langsam, Kreuzungen = Überholen.",
-    "lp.konflikte": "Konflikte rot",
+    "lp.konflikte": "Konflikte rot", "tk.titel": "Taktplan", "tk.hinweis": "Je Taktbereich (Gebäude · Geschoss · Bauabschnitt) und Woche ein Kästchen in der Gewerkfarbe; so laufen die Gewerke als Treppe durch das Gebäude.", "tk.ansicht": "Ansicht", "tk.taktplan": "Taktplan", "tk.linienplan": "Linienplan",
     "al.titel": "Auslastung: Kolonnen je Gewerk und Woche", "al.gewerk": "Gewerk", "al.kol": "Kol.",
     "al.hinweis": (s, g) => `Rot umrandet: mehr Pakete gleichzeitig als Kolonnen. Spitze ${s} Pakete an einem Tag, Streuung ${g}.`,
     "kf.hinweis": "Die Prüfung meldet nur, sie ändert nichts. Klick wählt die Vorgänge und springt zum Datum.",
@@ -423,7 +441,7 @@ export const TEXTE = {
     "tp.h.kostenEv": "Erbracht", "tp.h.kostenEvTitel": "Erbrachter Wert: Ist-Menge × Einheitspreis",
     "tp.h.kostenAc": "Ist-Kosten", "tp.h.kostenAcTitel": "Abschläge und Rechnungen, die auf den Vorgang fallen",
     "tp.satz.kosten": "Kosten",
-    "schritt.kosten": "kosten", "ti.kosten": "Kosten", "st.mio": (x) => `${x} Mio €`,
+    "ti.kosten": "Kosten", "st.mio": (x) => `${x} Mio €`,
     "ko.tabelle": "Tabelle", "ko.mio": (x) => `${x} Mio`,
     "ko.t.positionen": "Kostenverfolgung je LV-Position", "ko.t.vorgaenge": "je Vorgang", "ko.t.lose": "je Los", "ko.t.gewerke": "je Gewerk",
     "ko.t.kg": "je Kostengruppe", "ko.t.vergabe": "je Vergabeeinheit", "ko.t.wochen": "Mittelabfluss je Woche", "ko.t.leistungsmeldung": "Leistungsmeldung zum Stichtag",
@@ -455,11 +473,14 @@ export const TEXTE = {
     "ko.istGelesen": (n, f) => `${n} Ist-Kosten übernommen${f ? `, ${f} Zeilen mit Fehlern` : ""}.`, "ko.zeile": (n) => `Zeile ${n}`,
 
     // 3D view
-    "3d.ansicht": "Ansicht", "3d.farbe": "Farbe", "3d.f.status": "Status", "3d.f.abschnitt": "Bauabschnitt", "3d.f.gruppe": "Gewerkgruppe",
+    "3d.ansicht": "Ansicht", "3d.farbe": "Farbe", "3d.f.status": "Status", "3d.f.abschnitt": "Bauabschnitt", "3d.f.gruppe": "Gewerkgruppe", "3d.f.gewerk": "Gewerk",
     "3d.wachsen": "Wände wachsen", "3d.linien": "Schnittlinien",
     "3d.senkrecht": "senkrecht", "3d.senkrechtTitel": "senkrechte Linie (konstantes x)",
     "3d.waagrecht": "waagrecht", "3d.waagrechtTitel": "waagrechte Linie (konstantes y)",
-    "3d.zeichenHilfe": "Klicken = setzen · Ziehen = verschieben · Rechtsklick = löschen · <kbd>R</kbd> Richtung · <kbd>Esc</kbd> fertig",
+    "3d.zeichenHilfe": "Klick = setzen oder Linie wählen · Ziehen = verschieben · <kbd>Entf</kbd>/Rechtsklick = löschen · <kbd>R</kbd> Richtung · <kbd>Esc</kbd> fertig",
+    "3d.linieLoeschen": "Linie löschen", "3d.linieLoeschenTitel": "die gewählte Schnittlinie löschen (Entf)",
+    "3d.zeichenNavi": "rechts ziehen = drehen · Rad = zoomen · Mitte oder Umschalt + rechts = schieben",
+    "3d.draufsicht": "Draufsicht", "3d.draufsichtTitel": "wieder senkrecht von oben auf das Gebäude sehen",
     "3d.fertig": "Fertig", "3d.abspielen": "Abspielen",
     "3d.grundriss": (g) => `Grundriss-Schnitt ${g}`,
     "3d.gesamt": "Gesamtansicht", "3d.schnitt": "Schnitt (Fassade Süd/Ost offen)", "3d.schnittKurz": "Schnitt",
@@ -482,28 +503,37 @@ export const TEXTE = {
     "mg.summe": "Summe netto", "mg.erbrachtSumme": (e) => `${e} erbracht`,
 
     // layouts
-    "schritt.modell": "modell", "schritt.abschnitte": "bauabschnitte", "schritt.terminplan": "terminplan",
-    "schritt.mengen": "mengen", "schritt.filme": "filme",
     "box.abschnitte": "Bauabschnitte", "box.kolonnen": "Kolonnen je Gewerk", "box.kalender": "Arbeitskalender",
     "box.leistung": "Leistungswerte je Gewerk", "box.szenarien": "Szenarien", "box.filme": "Filme",
     "hilfe": HILFE_DE, "hilfe.ok": "Verstanden",
-    "menue": "Menü", "layout.wechseln": "Layout wechseln", "schritte": "Fahrplan",
+    "menue": "Menü", "stationen": "Stationen",
+    "fe.eigenschaften": "Eigenschaften", "fe.gliederung": "Modell-Gliederung", "fe.ablage": "Ablage", "fe.links": "Angedockt links",
+    "ag.modell": "Modell", "ag.imProgramm": "im Programm", "ag.projekt": "Projektdatei", "ag.geoeffnet": (u) => `geöffnet ${u}`, "ag.gespeichert": (u) => `gespeichert ${u}`,
+    "ag.keinProjekt": "In dieser Sitzung noch nicht gespeichert oder geöffnet.", "ag.zwischenstand": "Letzter Zwischenstand",
+    "ag.zwischenstandNr": (n) => `Zuletzt Nr. ${n} in diesem Projekt, in dieser Sitzung noch keiner.`, "ag.exporte": "Zuletzt exportiert", "ag.keineExporte": "Noch nichts exportiert.",
+    "ag.hinweis": "Der Browser sieht keine Ordner: hier stehen die Dateien dieser Sitzung. Öffnen und Speichern gehen über die Dialoge des Browsers.", "fe.hinweise": "Hinweise", "fe.sperren": "Andocken sperren: das nächste Fenster stapelt sich darunter", "fe.rechts": "Angedockt rechts", "fe.schliessen": "Schließen",
+    "le.ausklappen": "Leiste ausklappen", "le.einklappen": "Leiste einklappen", "fuge.name": "Fuge ziehen: Größe der Fenster ändern (Doppelklick: Standard)", "mp.kasten": "Modellprüfung",
+    "eg.leer": "Ein Bauteil im 3D oder einen Vorgang im Terminplan wählen.", "eg.bauteil": "Bauteil", "eg.vorgangTitel": "Vorgang", "eg.vonN": (i, n) => `${i} von ${n}`,
+    "eg.klasse": "Klasse", "eg.name": "Name", "eg.geschoss": "Geschoss", "eg.abschnitt": "Abschnitt", "eg.vorgang": "Vorgang", "eg.gewerk": "Gewerk",
+    "eg.anfang": "Anfang", "eg.ende": "Ende", "eg.dauer": "Dauer", "eg.puffer": "Puffer", "eg.at": "AT",
+    "lp.verweis": (n) => `${n} ${n === 1 ? "Konflikt" : "Konflikte"}: Hinweise`, "menue.sprache": "Sprache", "menue.ueber": "Über Bauablauf-Studio",
+    "kopf.thema": "Hell / Dunkel", "kopf.praesentation": "Präsentation", "kopf.zurueck": "Präsentation beenden (Esc)", "kopf.vollbild": "Vollbild", "kopf.verkleinern": "Verkleinern",
     "tipp.station.modell.kurz": "Das Gebäude in 3D, abgespielt über die Bauzeit",
     "tipp.station.modell.lang": "Das 3D-Modell zeigt den Bau am Stichtag: ▶ spielt den Ablauf ab, der Regler setzt den Tag. Ansicht und Farbe wählen, was zu sehen ist, etwa Schnitt, Geschoss oder Bauabschnitt. Ein Klick auf ein Bauteil zeigt seinen Vorgang.",
     "tipp.station.abschnitte.kurz": "Bauabschnitte, Kolonnen, Kalender und Leistungswerte festlegen",
-    "tipp.station.abschnitte.lang": "Hier wird das Gebäude in Bauabschnitte geteilt: den Vorschlag ★ nehmen oder eigene Schnittlinien zeichnen. Kolonnen, Arbeitskalender und Leistungswerte bestimmen, wie lange jedes Gewerk braucht. Jede Änderung rechnet den Terminplan sofort neu.",
+    "tipp.station.abschnitte.lang": "Hier wird das Gebäude in Bauabschnitte geteilt: den Vorschlag ★ nehmen oder eigene Schnittlinien zeichnen (eine Linie anklicken wählt sie, Entf löscht sie; mit der rechten Maustaste drehen, mit dem Rad zoomen). Kolonnen, Arbeitskalender und Leistungswerte bestimmen, wie lange jedes Gewerk braucht. Jede Änderung rechnet den Terminplan sofort neu.",
     "tipp.station.terminplan.kurz": "Vorgänge, Dauern und Abhängigkeiten wie in MS Project",
     "tipp.station.terminplan.lang": "Der Terminplan entsteht aus Modell, Abschnitten und Regeln; Dauern, Vorgänger und Anfänge lassen sich von Hand ändern. Der kritische Weg ist rot, ein Basisplan grau. Im Spaltensatz Soll-Ist werden Ist-Daten erfasst, Export und Import gehen über MS Project XML und CSV.",
-    "tipp.station.takt.kurz": "Gewerkefolge, Linienplan, Auslastung und Konflikte",
-    "tipp.station.takt.lang": "Der Takt zeigt jedes Gewerk als Linie durch Abschnitte und Geschosse. Die Gewerkefolge legt Vorgänger und Abstände für alle Orte auf einmal fest. Auslastung und Konflikte melden zu viele Pakete oder zwei Gewerke am selben Ort; sie ändern nichts.",
+    "tipp.station.takt.kurz": "Gewerkefolge, Taktplan, Linienplan, Auslastung und Konflikte",
+    "tipp.station.takt.lang": "Der Taktplan zeigt je Taktbereich und Woche ein Kästchen in der Gewerkfarbe, der Linienplan (Umschalter im Fensterkopf) jedes Gewerk als Linie durch Abschnitte und Geschosse. Die Gewerkefolge legt Vorgänger und Abstände für alle Orte auf einmal fest. Auslastung und Konflikte melden zu viele Pakete oder zwei Gewerke am selben Ort; sie ändern nichts.",
     "tipp.station.mengen.kurz": "Mengen aus dem Modell, je Position, Gewerk, Geschoss oder Abschnitt",
     "tipp.station.mengen.lang": "Die Mengen kommen aus dem IFC-Modell und lassen sich bis zum einzelnen Bauteil aufklappen. Der Leistungsstand zeigt, wie viel bis zum Stichtag gebaut ist. Ein Klick markiert die Bauteile im 3D; als CSV gehen die Listen weiter, etwa ins LV.",
     "tipp.station.kosten.kurz": "Kosten je Vorgang, S-Kurve, Soll und Ist zum Stichtag",
     "tipp.station.kosten.lang": "Kosten sind Menge mal Einheitspreis; die Preise kommen aus LV-Studio, dem IFC-Kostenplan oder der eigenen Preistabelle. Die S-Kurve vergleicht Soll, erbrachten Wert und Ist-Kosten. Es sind keine Preise mitgeliefert; was keinen Preis hat, wird gezählt.",
-    "tipp.station.filme.kurz": "Szenarien vergleichen und Filme des Bauablaufs ansehen",
-    "tipp.station.filme.lang": "Ein Szenario merkt sich den Stand von Abschnitten, Kolonnen und Regeln, um Varianten zu vergleichen. Die Filme zeigen den Bauablauf als Video, auch als Collage aus Gesamtansicht, Geschossen und Schnitt. Szenarien gehen mit in die Projektdatei.",
-    "tipp.station.weitere.kurz": "Was das Layout nirgends zeigt, steht hier",
-    "tipp.station.weitere.lang": "Diese Station entsteht, wenn ein Layout eine Funktion nirgends unterbringt. So bleibt jede Funktion erreichbar, auch in einem unvollständigen eigenen Layout. Im Gestalter lässt sich der Baustein an einen festen Platz setzen; dann verschwindet die Station.",
+    "tipp.station.filme.kurz": "Filme des Bauablaufs, im Browser oder als Blender-Auftrag",
+    "tipp.station.filme.lang": "Die Filme zeigen den Bauablauf als Video, auch als Collage aus Gesamtansicht, Geschossen und Schnitt. Im Browser geht es schnell, ein Blender-Render-Auftrag bringt volle Qualität. Die Szenarien zum Vergleichen stehen in der linken Leiste.",
+    "tipp.station.weitere.kurz": "Was keinen festen Platz hat, steht hier",
+    "tipp.station.weitere.lang": "Diese Station entsteht nur, wenn eine Funktion keinen festen Platz im Layout hat. So bleibt jede Funktion erreichbar.",
     "tipp.baustein.ansicht.kurz": "Das Gebäude in 3D am Stichtag; ein Klick auf ein Bauteil zeigt seinen Vorgang",
     "tipp.baustein.3d-legende.kurz": "Was die Farben im 3D gerade bedeuten",
     "tipp.baustein.3d-ansichtwahl.kurz": "Gesamt, Schnitt, je Geschoss oder Collage",
@@ -514,7 +544,6 @@ export const TEXTE = {
     "tipp.baustein.tp-sollist.kurz": "Statusdatum, Stichtag und Basisplan für den Soll-Ist-Vergleich",
     "tipp.baustein.tp-spalten.kurz": "Spaltensatz wählen, Spalten ordnen, eigene Spalten anlegen",
     "tipp.baustein.tp-austausch.kurz": "Ist-Daten, CSV, Drucken, MS Project und frühester Beginn",
-    "tipp.baustein.tp-bearbeiten.kurz": "Rückgängig und Wiederholen (Strg+Z, Strg+Y)",
     "tipp.baustein.mengen.kurz": "Mengen aus dem Modell, aufklappbar bis zum Bauteil",
     "tipp.baustein.kosten.kurz": "Kosten je Vorgang und Los, S-Kurve, Soll und Ist",
     "tipp.baustein.takt.kurz": "Linienplan und Auslastung der Kolonnen je Woche",
@@ -529,90 +558,43 @@ export const TEXTE = {
     "tipp.baustein.filme.kurz": "Videos des Bauablaufs, auch als Collage",
     "tipp.baustein.kennzahlen.kurz": "Bauzeit, Wochen, Abschnitte, Vorgänge und kritische Vorgänge",
     "tipp.baustein.stand.kurz": "Der Stichtag und welche Gewerke an ihm arbeiten",
-    "tipp.baustein.menue.kurz": "Projekt speichern und öffnen, Sprache, Einstellungen",
+    "tipp.baustein.menue.kurz": "Projekt öffnen, speichern unter, Zwischenstand, Einstellungen, Anleitung, Über",
+    "tipp.baustein.verlauf.kurz": "Rückgängig und Wiederholen, auf jeder Station (Strg+Z, Strg+Y)",
+    "tipp.baustein.speichern.kurz": "Den ganzen Planungsstand als Projektdatei speichern (Strg+S)",
+    "tipp.baustein.thema.kurz": "Hell oder dunkel; die Wahl bleibt gemerkt",
+    "tipp.baustein.vollbild.kurz": "Die App im Vollbild zeigen oder wieder verkleinern",
+    "tipp.baustein.eigenschaften.kurz": "Was das gewählte Bauteil oder der gewählte Vorgang ist",
+    "tipp.baustein.gliederung.kurz": "Gebäude, Geschosse, Bauabschnitte; ein Klick wählt ihre Bauteile",
+    "tipp.baustein.praesentation.kurz": "Großes 3D mit Datum und Gewerken, für Besprechungen; Esc führt zurück",
+    "tipp.baustein.zurueck.kurz": "Zurück zur Arbeitsansicht (Esc)",
+    "tipp.baustein.ablage.kurz": "Modell, Projektdatei, letzter Zwischenstand und Exporte dieser Sitzung",
+    "tipp.baustein.modellpruefung.kurz": "Bauteile mit unsicherer Zuordnung; ein Klick wählt sie im 3D",
+    "tipp.baustein.fensterKnopf.kurz": "Öffnet oder schließt sein Fenster rechts",
+    "tipp.baustein.leisteKnopf.kurz": "Klappt die Leiste aus: die Namen neben den Symbolen",
+    "tipp.baustein.einstellungen.kurz": "Skin, eigenes Logo für die linke Leiste, Gewerkfarben dieses Projekts",
     "tipp.baustein.anleitung.kurz": "Die ganze Anleitung und alle Tipps",
-    "tipp.baustein.layoutWechsel.kurz": "Ein anderes Layout wählen oder ein eigenes gestalten",
     "tipp.baustein.ansichtKnoepfe.kurz": "Die 3D-Ansichten als Knöpfe",
     "tipp.baustein.abspielen.kurz": "Spielt den Bauablauf ab oder hält ihn an",
     "tipp.baustein.springe.kurz": "Springt zu einer Station",
-    "tipp.baustein.umschalter.kurz": "Zeigt oder verbirgt einen Bereich, etwa die Werkzeug-Schublade",
-    "tipps.alle": "Alle Tipps", "tipps.mehr": "mehr …", "tipps.keineMehr": "Keine Tipps mehr", "tipps.ausGemacht": "Tipps sind aus. Wieder einschalten: Einstellungen im Menü.", "ei.titel": "Einstellungen", "ei.tipps": "Tipps zeigen", "ei.tippsText": "kurz beim Zeigen auf Fahrplan und Bausteine, und einmal beim ersten Besuch jeder Station", "ei.wieder": "Alle Tipps wieder zeigen", "ei.wiederGemacht": "Die Tipps zum ersten Besuch kommen wieder.", "ei.technischText": "die Namen aus der Layout-Datei über dem Layout (Alt+T)", "ei.schliessen": "Schließen", "st.einstellungen": "einstellungen",
-    "st.anleitung": "anleitung", "st.layout": "layout", "st.szenarien": "Szenarien ↑",
+    "tipps.alle": "Alle Tipps", "tipps.mehr": "mehr …", "tipps.keineMehr": "Keine Tipps mehr", "tipps.ausGemacht": "Tipps sind aus. Wieder einschalten: unten in der Anleitung.", "ei.titel": "Einstellungen", "ei.darstellung": "Darstellung", "ei.skin": "Skin", "ei.skinText": "Wie das Programm aussieht: Schrift, Ecken, Linien und Auswahlfarbe. Jeder Skin hat dieselben Teile in derselben Anordnung und Hell und Dunkel; er färbt auch den Rahmen um; seine Schrift kann Texte breiter oder schmaler machen und damit, was daneben steht. Gemerkt in diesem Browser.", "ei.logo": "Eigenes Logo", "ei.logoText": "Ersetzt das Logo unten in der linken Leiste. Es steht linksbündig und so breit wie die eingeklappte Leiste; ausgeklappt steht der Text daneben, wenn einer eingetragen ist. Gemerkt in diesem Browser, für jedes Projekt.", "ei.logoWaehlen": "Logo wählen …", "ei.logoStandard": "Standard-Logo", "ei.logoNeben": "Text daneben", "ei.logoNebenLeer": "kein Text", "ei.logoKeins": "Standard-Logo (learnbymaking)", "ei.logoArt": "Bitte ein Bild wählen: PNG, JPG, SVG oder WebP.", "ei.logoGross": "Das Bild ist zu groß (höchstens {0} KB).", "ei.logoVoll": "Der Browser konnte das Logo nicht speichern.", "ei.tipps": "Tipps zeigen", "ei.tippsText": "kurz beim Zeigen auf Stationen und Bausteine, und einmal beim ersten Besuch jeder Station", "ei.wieder": "Alle Tipps wieder zeigen", "ei.wiederGemacht": "Die Tipps zum ersten Besuch kommen wieder.", "ei.schliessen": "Schließen", "ei.farben": "Gewerkfarben", "ei.farbenText": "Die Farbe je Gewerk in Taktplan, Linienplan, Auslastung, 3D (Farbe „Gewerk“) und den Legenden. Eine eigene Farbe gehört zu diesem Projekt und wird mit ihm gespeichert; ↶ nimmt sie zurück.", "ei.farbeVon": "Farbe von {0}", "ei.pipette": "Pipette", "ei.pipetteTitel": "Eine Farbe vom Bildschirm aufnehmen", "ei.farbeZurueck": "Zurücksetzen", "ei.farbeZurueckTitel": "Zurück zur Standardfarbe {0}", "ei.farbenAlle": "Alle zurücksetzen",
     "st.wo": (n) => `${n} Wo.`, "st.ba": (n) => `${n} BA`, "st.vorg": (n) => `${n} Vorg.`, "st.pos": (n) => `${n} Pos.`,
-    "st.bauteile": (n) => `${n} Bauteile`, "st.szen": (n) => `${n} Szen.`,
-    "rt.szenarien": "szenarien", "rt.hilfe": "hilfe", "rt.reiter": "Reiter",
-    "ti.terminplan": "Terminplan", "ti.mengen": "Mengen", "ti.anleitung": "Anleitung", "ti.layout": "Layout",
-    "pr.werkzeuge": "Werkzeuge", "pr.werkzeugeTitel": "Terminplan, Takt, Mengen, Kosten, Bauabschnitte, Szenarien und Filme", "pr.fertig": "fertig",
-    "pr.schliessen": "schließen ×", "ti.modell": "Modell", "ti.abschnitte": "Bauabschnitte", "ti.filme": "Szenarien und Filme",
-    // Layout-Gestalter, eigene Layouts, Bausteine (bs.<id>)
-    "ti.weitere": "Weitere", "schritt.weitere": "weitere",
-    "layout.kopie": (n) => `${n} (eigen)`, "layout.keinJson": "Die Datei ist kein JSON.",
-    "layout.keinLayout": "Die Datei ist weder ein Layout (bauablauf-layout/1) noch eine Gestaltung (studio-gestaltung/1).",
-    "wahl.eigen": "Eigenes Layout", "wahl.eigenText": (r) => `Eigenes Layout auf dem Rahmen ${r}.`,
-    "wahl.loeschen": "Eigenes Layout löschen", "wahl.loeschenFrage": (n) => `„${n}“ löschen?`,
-    "wahl.dateiOeffnen": "Layout-Datei öffnen …", "wahl.gestalten": "Gestalten …",
-    "wahl.gestaltenTitel": "Das gewählte Layout gestalten; ein eingebautes wird dazu als eigenes kopiert.",
-    "wahl.gelesen": (d, n) => `${d} gelesen${n ? `, ${n} unbekannte Angaben übersprungen` : ""}.`,
-    "ge.titel": "Layout gestalten", "ge.schliessen": "schließen ×", "ge.name": "Name", "ge.rahmen": "Rahmen",
-    "ge.rahmenHinweis": "Der Rahmen bringt Bereiche und Aussehen mit. Ein Wechsel setzt die Belegung auf die des Rahmens zurück.",
-    "ge.vollstaendig": "✓ Das Layout erreicht alle Funktionen.",
-    "ge.aufgefangen": (l) => `Ohne eigenen Platz, darum unter „Weitere“: ${l}.`,
-    "ge.hinweise": (l) => `Übersprungen: ${l}.`,
-    "ge.fahrplan": "Fahrplan", "ge.stil": "Stil", "ge.stil.punkte": "Punkte", "ge.stil.nummern": "Nummerierte Reiter",
-    "ge.stil.pillen": "Pillen", "ge.stil.liste": "Liste", "ge.seitennamen": "Namen der Stationen", "ge.kennzahl": "Kennzahl je Station zeigen",
-    "ge.bereiche": "Bereiche", "ge.dazu": "+ Baustein hinzufügen …", "ge.hoch": "nach oben", "ge.runter": "nach unten",
-    "ge.nach": "in einen anderen Bereich", "ge.weg": "entfernen", "ge.als": "Hülle",
-    "ge.als.ohne": "ohne Hülle", "ge.als.kasten": "Kasten", "ge.als.fach": "Fach", "ge.als.klappe": "Klappe",
-    "ge.speichern": "Speichern", "ge.datei": "Als Datei …", "ge.gespeichert": "Gespeichert.",
-    "ge.verwerfen": "Nicht gespeicherte Änderungen verwerfen?",
-    "bs.fahrplan": "Fahrplan (Stationen)", "bs.seite": "Platz für die Station",
+    "st.bauteile": (n) => `${n} Bauteile`,
+    "ti.terminplan": "Terminplan", "ti.mengen": "Mengen", "ti.anleitung": "Anleitung",
+    "pr.fertig": "fertig",
+    "pr.schliessen": "schließen ×", "ti.modell": "Modell", "ti.abschnitte": "Bauabschnitte", "ti.filme": "Filme",
+    // Bausteine (bs.<id>)
+    "ti.weitere": "Weitere",
     "bs.ansicht": "3D-Ansicht", "bs.3d-legende": "3D: Legende", "bs.3d-ansichtwahl": "3D: Ansicht wählen", "bs.3d-farbe": "3D: Farbe",
     "bs.3d-schalter": "3D: Wände wachsen, Schnittlinien", "bs.3d-zeitregler": "3D: Abspielen und Stichtag",
     "bs.terminplan": "Terminplan", "bs.tp-sollist": "Terminplan: Statusdatum und Basisplan", "bs.tp-spalten": "Terminplan: Spalten",
-    "bs.tp-austausch": "Terminplan: Import, Export, Drucken", "bs.tp-bearbeiten": "Terminplan: Rückgängig",
+    "bs.tp-austausch": "Terminplan: Import, Export, Drucken", 
     "bs.mengen": "Mengen", "bs.kosten": "Kosten", "bs.takt": "Takt (Linienplan, Auslastung)", "bs.regeln": "Gewerkefolge (Regeln)",
     "bs.konflikte": "Konflikte", "bs.zeitleiste": "Gewerke-Zeitleiste", "bs.abschnitte": "Bauabschnitte", "bs.kolonnen": "Kolonnen",
     "bs.leistung": "Leistungswerte", "bs.kalender": "Arbeitskalender", "bs.szenarien": "Szenarien", "bs.filme": "Filme",
-    "bs.kennzahlen": "Kennzahlen", "bs.stand": "Stand (Datum, Gewerke bei der Arbeit)", "bs.menue": "Projekt speichern/öffnen, Sprache",
-    "bs.anleitung": "Anleitung", "bs.layoutWechsel": "Layout wechseln", "bs.ansichtKnoepfe": "3D-Ansichten als Knöpfe",
-    "bs.abspielen": "Abspielen", "bs.marke": "Schriftzug", "bs.projektname": "Projektname", "bs.seitenname": "Name der Station (groß)",
-    "bs.springe": "Knopf zu einer Station", "bs.umschalter": "Knopf für einen verborgenen Bereich",
-    "ge.technisch": "Technische Namen", "ge.technischTitel": "Namen der Bereiche und Bausteine, wie sie in der Layout-Datei stehen, auch als Schilder über dem Layout (Alt+T)",
-    "ge.gestaltung": "Gestaltung", "ge.akzent": "Akzentfarbe", "ge.eigenerWert": "eigener Wert statt dem des Rahmens",
-    "ge.schrift": "Schrift", "ge.groesse": "Schriftgröße", "ge.wieRahmen": "wie Rahmen", "ge.zuruecksetzen": "wie Rahmen",
-    "ge.gestaltungWeg": "Gestaltung zurücksetzen",
-    "ge.palette": "Palette", "ge.palette.hellgrau": "Hellgrau", "ge.palette.papier": "Papier", "ge.palette.dunkelgrau": "Dunkelgrau",
-    "ge.form": "Form", "ge.form.rund": "rund", "ge.form.eckig": "eckig",
-    "ge.gestaltungLaden": "Gestaltung laden …", "ge.gestaltungLadenTitel": "eine Datei studio-gestaltung/1 (auch aus LV-Studio): Palette, Form, Farbe, Schrift, Größe; die Maße bleiben",
-    "ge.gestaltungDatei": "Gestaltung als Datei …", "ge.gestaltungDateiTitel": "Palette, Form, Farbe, Schrift und Größe als studio-gestaltung/1, für andere Layouts und LV-Studio",
-    "ge.gestaltungGelesen": (d, n) => `Gestaltung aus ${d} übernommen${n ? `, ${n} unbekannte Angaben übersprungen` : ""}.`,
-    "gestaltung.keine": "Die Datei ist keine Gestaltung (studio-gestaltung/1).",
-    "wahl.haus": (n) => `Gestaltung „${n}“ gilt für alle Layouts.`, "wahl.hausOhneName": "ohne Namen", "wahl.hausWeg": "entfernen",
-    "wahl.hausGelesen": (d, n) => `Gestaltung aus ${d} gilt jetzt für alle Layouts${n ? `, ${n} unbekannte Angaben übersprungen` : ""}.`,
-    "ge.schrift.system": "System", "ge.schrift.calibri": "Calibri", "ge.schrift.serif": "Serifen (Georgia)", "ge.schrift.mono": "Schreibmaschine",
-    "ge.mass.seite-breite": "Breite der Seitenspalte", "ge.mass.seite-breit": "Breite der Seitenspalte (Mengen)", "ge.mass.modell-zeit": "Höhe der Zeitleiste (Modell)",
-    "ge.mass.ti-3d": "Breite der 3D-Ansicht", "ge.mass.ti-werkzeuge": "Breite der Werkzeuge", "ge.mass.ti-zeit": "Höhe der Zeitleiste",
-    "ge.mass.pr-unten": "Höhe der Zeitleiste", "ge.mass.pr-schublade": "Breite der Schublade", "ge.mass.rt-wort": "Größe des großen Worts",
-    "ge.raster": "Raster", "ge.rasterHinweis": "Spalten und Zeilen wie in CSS (z. B. 1fr 340px). Je Zeile die Namen der Bereiche, durch Leerzeichen getrennt; ein Name, der mehrere Zellen füllt, muss ein Rechteck bilden. „.“ lässt eine Zelle leer.",
-    "ge.spalten": "Spalten", "ge.zeilen": "Zeilen", "ge.rasterBereiche": "Bereiche",
-    "ge.rasterFehler.leer": "Das Raster braucht mindestens einen Bereich.", "ge.rasterFehler.spalten": "Jede Zeile braucht gleich viele Namen.",
-    "ge.rasterFehler.name": "Namen: klein, mit Buchstaben beginnen, nur a–z, 0–9 und -.",
-    "ge.rasterFehler.rechteck": (n) => `„${n}“ bildet kein Rechteck.`,
-    "layout.raster.name": "Eigenes Raster", "layout.raster.text": "Spalten, Zeilen und Bereiche nach Wunsch.",
-    "ber.links": "Kopf links", "ber.mitte": "Kopf Mitte", "ber.rechts": "Kopf rechts", "ber.flaeche": "Fläche", "ber.fuss": "Fuß",
-    "ber.reiter": "Reiterleiste", "ber.wort": "Großes Wort", "ber.3d": "3D", "ber.plan": "Plan", "ber.menue": "Menü der Werkzeuge",
-    "ber.faecher": "Fächer der Werkzeuge", "ber.zeit": "Unter dem 3D", "ber.buehne": "Bühne", "ber.titel": "Titel", "ber.ansichten": "Ansichten",
-    "ber.unten": "Unten", "ber.ecke": "Ecke", "ber.schublade-kopf": "Schublade oben", "ber.schublade-seite": "Schublade", "ber.kopf": "Kopf",
-    "ber.seiten": "Fahrplan", "ber.haupt": "Hauptfläche", "ber.rand": "Rand",
-    "layout.schlicht.name": "Schlicht (Test)", "layout.schlicht.text": "Test-Layout nur aus einer Belegung: der Fahrplan als Liste, darunter die Station.",
-    "layout.stapel.name": "Stapel",
-    "layout.stapel.text": "Ruhiges Blatt wie LV-Studio Stapel: oben der Fahrplan Modell · Bauabschnitte · Terminplan · Takt · Mengen · Kosten · Filme.",
-    "layout.reiter.name": "Reiter", "layout.reiter.text": "Wie LV-Studio Reiter: nummerierte Karteireiter, Grau- und Papiertöne.",
-    "layout.tisch.name": "4D-Planungstisch", "layout.tisch.text": "3D und Terminplan nebeneinander, Werkzeuge rechts, Zeitleiste unten. Zum Planen.",
-    "layout.praesentation.name": "4D-Präsentation", "layout.praesentation.text": "Großes 3D mit Datum und laufenden Gewerken, Ansichten als Knöpfe. Für Besprechungen.",
-    "wahl.frage": "Welches Layout soll Bauablauf-Studio zeigen?",
-    "wahl.text": "Alle arbeiten mit demselben Projekt und denselben Funktionen. Die Wahl lässt sich jederzeit über „Layout“ ändern, ohne dass etwas verloren geht.",
-    "wahl.thema": "Hell oder dunkel?", "wahl.hell": "Hell", "wahl.dunkel": "Dunkel", "wahl.oeffnen": "Öffnen",
+    "bs.kennzahlen": "Kennzahlen", "bs.stand": "Stand (Datum, Gewerke bei der Arbeit)", "bs.menue": "Menü", "bs.eigenschaften": "Eigenschaften", "bs.gliederung": "Modell-Gliederung", "bs.praesentation": "Präsentation", "bs.zurueck": "Präsentation beenden", "bs.ablage": "Ablage", "bs.modellpruefung": "Modellprüfung", "bs.fensterKnopf": "Symbol für ein Fenster", "bs.leisteKnopf": "Leiste ausklappen", "bs.einstellungen": "Einstellungen", "bs.verlauf": "Rückgängig, Wiederholen", "bs.speichern": "Projekt speichern", "bs.thema": "Hell / Dunkel", "bs.vollbild": "Vollbild",
+    "bs.anleitung": "Anleitung", "bs.ansichtKnoepfe": "3D-Ansichten als Knöpfe",
+    "bs.abspielen": "Abspielen", "bs.marke": "Schriftzug", "bs.projektname": "Projektname",
+    "bs.springe": "Knopf zu einer Station",
   },
 
   en: {
@@ -681,11 +663,13 @@ export const TEXTE = {
     "fi.auftragFertig": "Plan and .bat downloaded. Keep both in one folder and double-click the .bat.",
 
     "pj.speichern": "Save project", "pj.speichernTitel": "Download the whole planning state as a file *.bauablauf.json (Ctrl+S)",
-    "pj.oeffnen": "Open project", "pj.oeffnenTitel": "Open a project file *.bauablauf.json (can be undone)",
+    "pj.oeffnen": "Open project", "pj.speichernUnter": "Save project as …", "pj.speichernUnterTitel": "Download the planning state under a file name of your own", "pj.speichernUnterFrage": "File name (without .bauablauf.json):", "pj.oeffnenTitel": "Open a project file *.bauablauf.json (can be undone)",
     "pj.anderesModell": "This project file belongs to another model:",
     "pj.trotzdem": "Open anyway? Tasks that do not exist here are skipped.",
     "pj.geoeffnet": (name, n) => `Project "${name}" opened${n ? `, ${n} scenario(s)` : ""}. Ctrl+Z takes it back.`,
     "pj.nichtGeoeffnet": "Project not opened.",
+    "pj.zwischenstand": "Save checkpoint", "pj.zwischenstandTitel": "Download a numbered copy of the planning state as a backup; the working file stays (Ctrl+Shift+S)",
+    "pj.zwischenstandGespeichert": (name) => `Checkpoint saved: ${name} (in the downloads folder).`,
     "pj.gespeichert": (name) => `Saved: ${name} (in the downloads folder).`,
 
     "tp.typ.EA": "FS", "tp.typ.AA": "SS", "tp.typ.EE": "FF", "tp.typ.AE": "SF",
@@ -725,7 +709,7 @@ export const TEXTE = {
     "fb.format": (f) => `Expected "earliest start" from LV-Studio (lvstudio-fruehester-beginn/1); the file has "${f}".`,
     "fb.leer": "The file names no lot with a \"not before\" date.",
     "tp.kolonneAuf": (liste) => `Also a crew link to ID ${liste}`,
-    "tp.zusatz": "Additional tasks …", "tp.zusatzTitel": "Tasks without building elements: site set-up, scaffold, final cleaning, handover — switch on and off, change durations",
+    "tp.mehrTitel": "More tools: status date and baseline, columns, import and export, print, additional tasks", "tp.zusatz": "Additional tasks …", "tp.zusatzTitel": "Tasks without building elements: site set-up, scaffold, final cleaning, handover — switch on and off, change durations",
     "tp.gl.zusatz": "Additional tasks", "tp.teil.boden": "slab below",
     "zu.titel": "Additional tasks (without building elements)",
     "zu.hinweis": "They are in the Gantt chart and on the critical path, not in the 3D model. “Gerüst aufbauen” (scaffold up) rises storey by storey with the shell; its duration is the lag after the top storey. “Gerüst vorhalten” (scaffold standing) runs from the end of erecting to the start of dismantling. A task whose anchor finds no tasks (no façade: no scaffold) is left out.",
@@ -849,14 +833,14 @@ export const TEXTE = {
     "sz.ergebnis": (n) => `${n} variants planned, the fastest:`, "sz.kolJe": "Crews/trade", "sz.streuung": "Spread",
     "sz.streuungTitel": "Standard deviation of packages per day: smaller = steadier", "sz.uebernehmen": "take over",
 
-    "tp.kt": "cd", "schritt.takt": "takt", "ti.takt": "Takt", "box.regeln": "Trade sequence (rules)", "box.konflikte": "Conflicts",
+    "tp.kt": "cd", "ti.takt": "Takt", "box.regeln": "Trade sequence (rules)", "box.konflikte": "Conflicts",
     "st.konflikte": (n) => `${n} confl.`,
     "rg.hinweis": "The sequence applies to all sections and storeys at once. Lag in working days (wd) or calendar days (cd), e.g. screed → floor finish: FS + 21 cd drying.",
     "rg.vor": "Predecessor", "rg.nach": "Successor", "rg.typ": "Type", "rg.abstand": "Lag", "rg.at": "wd", "rg.kt": "cd",
     "rg.entfernen": "Remove rule", "rg.hinzu": "+ Rule", "rg.reset": "All rules to default",
     "rg.selbst": (g) => `"${g}" cannot be its own predecessor.`,
     "lp.titel": "Line of balance (location–time)", "lp.hinweis": "Each trade is a line through sections and storeys; flat lines = slow, crossings = overtaking.",
-    "lp.konflikte": "Conflicts in red",
+    "lp.konflikte": "Conflicts in red", "tk.titel": "Takt plan", "tk.hinweis": "One box per takt area (building · storey · section) and week in the trade colour; the trades run as a stair through the building.", "tk.ansicht": "View", "tk.taktplan": "Takt plan", "tk.linienplan": "Line of balance",
     "al.titel": "Crew load per trade and week", "al.gewerk": "Trade", "al.kol": "Crews",
     "al.hinweis": (s, g) => `Red frame: more packages at once than crews. Peak ${s} packages on one day, spread ${g}.`,
     "kf.hinweis": "The check only reports, it changes nothing. A click selects the tasks and jumps to the date.",
@@ -877,7 +861,7 @@ export const TEXTE = {
     "tp.h.kostenEv": "Earned", "tp.h.kostenEvTitel": "Earned value: actual quantity × unit price",
     "tp.h.kostenAc": "Actual cost", "tp.h.kostenAcTitel": "Payments and invoices that fall on the task",
     "tp.satz.kosten": "Costs",
-    "schritt.kosten": "costs", "ti.kosten": "Costs", "st.mio": (x) => `€${x}m`,
+    "ti.kosten": "Costs", "st.mio": (x) => `€${x}m`,
     "ko.tabelle": "Table", "ko.mio": (x) => `${x} m`,
     "ko.t.positionen": "Cost tracking per BoQ item", "ko.t.vorgaenge": "per task", "ko.t.lose": "per lot", "ko.t.gewerke": "per trade",
     "ko.t.kg": "per cost group", "ko.t.vergabe": "per work package (Vergabeeinheit)", "ko.t.wochen": "Cash flow per week", "ko.t.leistungsmeldung": "Progress report at the cut-off date",
@@ -908,11 +892,14 @@ export const TEXTE = {
     "ko.lvMehr": (a, m, b) => [a ? `${a} ${a === 1 ? "lot" : "lots"} with a contractor.` : "", m ? `${m} ${m === 1 ? "item" : "items"} split over the elements by LV-Studio's quantity lines${b ? ` (${b} ${b === 1 ? "line" : "lines"} without an element in the model)` : ""}.` : ""].filter(Boolean).join(" "),
     "ko.istGelesen": (n, f) => `${n} actual costs taken over${f ? `, ${f} rows with errors` : ""}.`, "ko.zeile": (n) => `Row ${n}`,
 
-    "3d.ansicht": "View", "3d.farbe": "Colour", "3d.f.status": "Status", "3d.f.abschnitt": "Section", "3d.f.gruppe": "Trade group",
+    "3d.ansicht": "View", "3d.farbe": "Colour", "3d.f.status": "Status", "3d.f.abschnitt": "Section", "3d.f.gruppe": "Trade group", "3d.f.gewerk": "Trade",
     "3d.wachsen": "Walls grow", "3d.linien": "Cut lines",
     "3d.senkrecht": "vertical", "3d.senkrechtTitel": "vertical line (constant x)",
     "3d.waagrecht": "horizontal", "3d.waagrechtTitel": "horizontal line (constant y)",
-    "3d.zeichenHilfe": "Click = set · drag = move · right click = delete · <kbd>R</kbd> direction · <kbd>Esc</kbd> done",
+    "3d.zeichenHilfe": "Click = set or pick a line · drag = move · <kbd>Del</kbd>/right click = delete · <kbd>R</kbd> direction · <kbd>Esc</kbd> done",
+    "3d.linieLoeschen": "Delete line", "3d.linieLoeschenTitel": "delete the picked cut line (Del)",
+    "3d.zeichenNavi": "right drag = turn · wheel = zoom · middle or Shift + right = pan",
+    "3d.draufsicht": "Top view", "3d.draufsichtTitel": "look straight down on the building again",
     "3d.fertig": "Done", "3d.abspielen": "Play",
     "3d.grundriss": (g) => `Plan cut ${g}`,
     "3d.gesamt": "Whole building", "3d.schnitt": "Cutaway (façade south/east open)", "3d.schnittKurz": "Cutaway",
@@ -933,28 +920,37 @@ export const TEXTE = {
     "mg.verknuepft": "linked elements", "mg.fest": "fixed quantity in the cost schedule",
     "mg.summe": "Total net", "mg.erbrachtSumme": (e) => `${e} done`,
 
-    "schritt.modell": "model", "schritt.abschnitte": "sections", "schritt.terminplan": "schedule",
-    "schritt.mengen": "quantities", "schritt.filme": "films",
     "box.abschnitte": "Construction sections", "box.kolonnen": "Crews per trade", "box.kalender": "Working calendar",
     "box.leistung": "Output rates per trade", "box.szenarien": "Scenarios", "box.filme": "Films",
     "hilfe": HILFE_EN, "hilfe.ok": "Got it",
-    "menue": "Menu", "layout.wechseln": "Change layout", "schritte": "Route",
+    "menue": "Menu", "stationen": "Stations",
+    "fe.eigenschaften": "Properties", "fe.gliederung": "Model outline", "fe.ablage": "Files", "fe.links": "Docked left",
+    "ag.modell": "Model", "ag.imProgramm": "in the app", "ag.projekt": "Project file", "ag.geoeffnet": (u) => `opened ${u}`, "ag.gespeichert": (u) => `saved ${u}`,
+    "ag.keinProjekt": "Not saved or opened in this session yet.", "ag.zwischenstand": "Last checkpoint",
+    "ag.zwischenstandNr": (n) => `Last no. ${n} in this project, none in this session yet.`, "ag.exporte": "Last exported", "ag.keineExporte": "Nothing exported yet.",
+    "ag.hinweis": "The browser cannot see folders: these are the files of this session. Open and save go through the browser's dialogs.", "fe.hinweise": "Notes", "fe.sperren": "Lock docking: the next window stacks below", "fe.rechts": "Docked right", "fe.schliessen": "Close",
+    "le.ausklappen": "Expand bar", "le.einklappen": "Collapse bar", "fuge.name": "Drag the gap to resize the windows (double-click: default)", "mp.kasten": "Model check",
+    "eg.leer": "Select an element in 3D or a task in the schedule.", "eg.bauteil": "Element", "eg.vorgangTitel": "Task", "eg.vonN": (i, n) => `${i} of ${n}`,
+    "eg.klasse": "Class", "eg.name": "Name", "eg.geschoss": "Storey", "eg.abschnitt": "Section", "eg.vorgang": "Task", "eg.gewerk": "Trade",
+    "eg.anfang": "Start", "eg.ende": "Finish", "eg.dauer": "Duration", "eg.puffer": "Float", "eg.at": "wd",
+    "lp.verweis": (n) => `${n} ${n === 1 ? "conflict" : "conflicts"}: Notes`, "menue.sprache": "Language", "menue.ueber": "About Bauablauf-Studio",
+    "kopf.thema": "Light / dark", "kopf.praesentation": "Presentation", "kopf.zurueck": "End the presentation (Esc)", "kopf.vollbild": "Full screen", "kopf.verkleinern": "Exit full screen",
     "tipp.station.modell.kurz": "The building in 3D, played over the construction period",
     "tipp.station.modell.lang": "The 3D model shows the building on the key date: ▶ plays the sequence, the slider sets the day. View and colour choose what you see, such as a section, a storey or a construction section. Clicking an element shows its task.",
     "tipp.station.abschnitte.kurz": "Set construction sections, crews, calendar and output rates",
-    "tipp.station.abschnitte.lang": "Here the building is split into construction sections: take the suggestion ★ or draw your own cut lines. Crews, the working calendar and output rates decide how long each trade takes. Every change recalculates the schedule at once.",
+    "tipp.station.abschnitte.lang": "Here the building is split into construction sections: take the suggestion ★ or draw your own cut lines (click a line to pick it, Del deletes it; turn with the right mouse button, zoom with the wheel). Crews, the working calendar and output rates decide how long each trade takes. Every change recalculates the schedule at once.",
     "tipp.station.terminplan.kurz": "Tasks, durations and dependencies like in MS Project",
     "tipp.station.terminplan.lang": "The schedule comes from the model, the sections and the rules; durations, predecessors and starts can be changed by hand. The critical path is red, a baseline grey. The column set Planned/actual records actual data, and export and import use MS Project XML and CSV.",
-    "tipp.station.takt.kurz": "Trade sequence, line of balance, crew load and conflicts",
-    "tipp.station.takt.lang": "Takt shows each trade as a line through sections and storeys. The trade sequence sets predecessors and lags for all places at once. Crew load and conflicts report too many work packages or two trades in one place; they change nothing.",
+    "tipp.station.takt.kurz": "Trade sequence, takt plan, line of balance, crew load and conflicts",
+    "tipp.station.takt.lang": "The takt plan shows a box per takt area and week in the trade colour, the line of balance (switch in the window head) each trade as a line through sections and storeys. The trade sequence sets predecessors and lags for all places at once. Crew load and conflicts report too many work packages or two trades in one place; they change nothing.",
     "tipp.station.mengen.kurz": "Quantities from the model, by item, trade, storey or section",
     "tipp.station.mengen.lang": "Quantities come from the IFC model and expand down to the single element. Progress shows how much is built by the key date. A click highlights the elements in 3D; as CSV the lists go on, for example into the bill of quantities.",
     "tipp.station.kosten.kurz": "Costs per task, S-curve, planned and actual on the key date",
     "tipp.station.kosten.lang": "Cost is quantity times unit price; prices come from LV-Studio, the IFC cost plan or your own price table. The S-curve compares planned value, earned value and actual cost. No prices are included; what has no price is counted.",
-    "tipp.station.filme.kurz": "Compare scenarios and watch films of the construction sequence",
-    "tipp.station.filme.lang": "A scenario keeps the state of sections, crews and rules so variants can be compared. The films show the sequence as video, also as a collage of the whole building, the storeys and the section. Scenarios are saved in the project file.",
-    "tipp.station.weitere.kurz": "What the layout shows nowhere is here",
-    "tipp.station.weitere.lang": "This station appears when a layout places a function nowhere. That way every function stays reachable, even in an incomplete layout of your own. In the designer the building block can be given a fixed place; then this station disappears.",
+    "tipp.station.filme.kurz": "Films of the construction sequence, in the browser or as a Blender job",
+    "tipp.station.filme.lang": "The films show the sequence as video, also as a collage of the whole building, the storeys and the section. In the browser it is quick, a Blender render job gives full quality. The scenarios for comparing are in the left bar.",
+    "tipp.station.weitere.kurz": "What has no fixed place is here",
+    "tipp.station.weitere.lang": "This station only appears when a function has no fixed place in the layout. That way every function stays reachable.",
     "tipp.baustein.ansicht.kurz": "The building in 3D on the key date; clicking an element shows its task",
     "tipp.baustein.3d-legende.kurz": "What the colours in 3D mean right now",
     "tipp.baustein.3d-ansichtwahl.kurz": "Whole building, section, per storey or collage",
@@ -965,7 +961,6 @@ export const TEXTE = {
     "tipp.baustein.tp-sollist.kurz": "Status date, key date and baseline for planned/actual",
     "tipp.baustein.tp-spalten.kurz": "Choose a column set, order columns, add your own",
     "tipp.baustein.tp-austausch.kurz": "Actual data, CSV, print, MS Project and earliest start",
-    "tipp.baustein.tp-bearbeiten.kurz": "Undo and redo (Ctrl+Z, Ctrl+Y)",
     "tipp.baustein.mengen.kurz": "Quantities from the model, expandable down to the element",
     "tipp.baustein.kosten.kurz": "Costs per task and lot, S-curve, planned and actual",
     "tipp.baustein.takt.kurz": "Line of balance and crew load per week",
@@ -980,89 +975,42 @@ export const TEXTE = {
     "tipp.baustein.filme.kurz": "Videos of the construction sequence, also as a collage",
     "tipp.baustein.kennzahlen.kurz": "Duration, weeks, sections, tasks and critical tasks",
     "tipp.baustein.stand.kurz": "The key date and which trades work on it",
-    "tipp.baustein.menue.kurz": "Save and open the project, language, settings",
+    "tipp.baustein.menue.kurz": "Open project, save as, checkpoint, settings, guide, about",
+    "tipp.baustein.verlauf.kurz": "Undo and redo, on every station (Ctrl+Z, Ctrl+Y)",
+    "tipp.baustein.speichern.kurz": "Save the whole planning state as a project file (Ctrl+S)",
+    "tipp.baustein.thema.kurz": "Light or dark; the choice is remembered",
+    "tipp.baustein.vollbild.kurz": "Show the app full screen or make it smaller again",
+    "tipp.baustein.eigenschaften.kurz": "What the selected element or task is",
+    "tipp.baustein.gliederung.kurz": "Buildings, storeys, sections; a click selects their elements",
+    "tipp.baustein.praesentation.kurz": "Large 3D with the date and trades, for meetings; Esc returns",
+    "tipp.baustein.zurueck.kurz": "Back to the working view (Esc)",
+    "tipp.baustein.ablage.kurz": "Model, project file, last checkpoint and exports of this session",
+    "tipp.baustein.modellpruefung.kurz": "Elements with an uncertain assignment; a click selects them in 3D",
+    "tipp.baustein.fensterKnopf.kurz": "Opens or closes its window on the right",
+    "tipp.baustein.leisteKnopf.kurz": "Expands the bar: the names next to the symbols",
+    "tipp.baustein.einstellungen.kurz": "Skin, your own logo for the left bar, this project's trade colours",
     "tipp.baustein.anleitung.kurz": "The whole guide and all tips",
-    "tipp.baustein.layoutWechsel.kurz": "Choose another layout or design your own",
     "tipp.baustein.ansichtKnoepfe.kurz": "The 3D views as buttons",
     "tipp.baustein.abspielen.kurz": "Plays or pauses the construction sequence",
     "tipp.baustein.springe.kurz": "Jumps to a station",
-    "tipp.baustein.umschalter.kurz": "Shows or hides an area, such as the tools drawer",
-    "tipps.alle": "All tips", "tipps.mehr": "more …", "tipps.keineMehr": "No more tips", "tipps.ausGemacht": "Tips are off. To turn them on again: Settings in the menu.", "ei.titel": "Settings", "ei.tipps": "Show tips", "ei.tippsText": "briefly when pointing at the route and building blocks, and once on the first visit of each station", "ei.wieder": "Show all tips again", "ei.wiederGemacht": "The first-visit tips will come again.", "ei.technischText": "the names from the layout file over the layout (Alt+T)", "ei.schliessen": "Close", "st.einstellungen": "settings",
-    "st.anleitung": "guide", "st.layout": "layout", "st.szenarien": "Scenarios ↑",
+    "tipps.alle": "All tips", "tipps.mehr": "more …", "tipps.keineMehr": "No more tips", "tipps.ausGemacht": "Tips are off. To turn them on again: at the bottom of the guide.", "ei.titel": "Settings", "ei.darstellung": "Appearance", "ei.skin": "Skin", "ei.skinText": "How the program looks: font, corners, lines and selection colour. Every skin has the same parts in the same arrangement, and light and dark; it also recolours the frame; its font may make texts wider or narrower and with them what stands next to them. Kept in this browser.", "ei.logo": "Your logo", "ei.logoText": "Replaces the logo at the bottom of the left bar. It stands left-aligned and as wide as the folded bar; unfolded, the text stands next to it if there is one. Kept in this browser, for every project.", "ei.logoWaehlen": "Choose a logo …", "ei.logoStandard": "Default logo", "ei.logoNeben": "Text next to it", "ei.logoNebenLeer": "no text", "ei.logoKeins": "Default logo (learnbymaking)", "ei.logoArt": "Please choose an image: PNG, JPG, SVG or WebP.", "ei.logoGross": "The image is too large (at most {0} KB).", "ei.logoVoll": "The browser could not store the logo.", "ei.tipps": "Show tips", "ei.tippsText": "briefly when pointing at stations and building blocks, and once on the first visit of each station", "ei.wieder": "Show all tips again", "ei.wiederGemacht": "The first-visit tips will come again.", "ei.schliessen": "Close", "ei.farben": "Trade colours", "ei.farbenText": "The colour of each trade in the takt plan, the line-of-balance chart, the crew load, the 3D view (colour “Trade”) and the legends. An own colour belongs to this project and is saved with it; ↶ takes it back.", "ei.farbeVon": "Colour of {0}", "ei.pipette": "Eyedropper", "ei.pipetteTitel": "Pick a colour from the screen", "ei.farbeZurueck": "Reset", "ei.farbeZurueckTitel": "Back to the standard colour {0}", "ei.farbenAlle": "Reset all",
     "st.wo": (n) => `${n} wk`, "st.ba": (n) => `${n} sec.`, "st.vorg": (n) => `${n} tasks`, "st.pos": (n) => `${n} items`,
-    "st.bauteile": (n) => `${n} elements`, "st.szen": (n) => `${n} scen.`,
-    "rt.szenarien": "scenarios", "rt.hilfe": "help", "rt.reiter": "Tabs",
-    "ti.terminplan": "Schedule", "ti.mengen": "Quantities", "ti.anleitung": "Guide", "ti.layout": "Layout",
-    "pr.werkzeuge": "Tools", "pr.werkzeugeTitel": "Schedule, takt, quantities, costs, sections, scenarios and films", "pr.fertig": "complete",
-    "pr.schliessen": "close ×", "ti.modell": "Model", "ti.abschnitte": "Sections", "ti.filme": "Scenarios and films",
-    // layout designer, own layouts, building blocks (bs.<id>)
-    "ti.weitere": "More", "schritt.weitere": "more",
-    "layout.kopie": (n) => `${n} (own)`, "layout.keinJson": "The file is not JSON.",
-    "layout.keinLayout": "The file is neither a layout (bauablauf-layout/1) nor a look (studio-gestaltung/1).",
-    "wahl.eigen": "Own layout", "wahl.eigenText": (r) => `Own layout on the ${r} frame.`,
-    "wahl.loeschen": "Delete own layout", "wahl.loeschenFrage": (n) => `Delete “${n}”?`,
-    "wahl.dateiOeffnen": "Open layout file …", "wahl.gestalten": "Design …",
-    "wahl.gestaltenTitel": "Design the chosen layout; a built-in one is copied as your own first.",
-    "wahl.gelesen": (d, n) => `${d} read${n ? `, ${n} unknown entries skipped` : ""}.`,
-    "ge.titel": "Design layout", "ge.schliessen": "close ×", "ge.name": "Name", "ge.rahmen": "Frame",
-    "ge.rahmenHinweis": "The frame brings the areas and the look. Changing it resets the layout to the frame's own.",
-    "ge.vollstaendig": "✓ The layout reaches every function.",
-    "ge.aufgefangen": (l) => `No place of their own, so under “More”: ${l}.`,
-    "ge.hinweise": (l) => `Skipped: ${l}.`,
-    "ge.fahrplan": "Route", "ge.stil": "Style", "ge.stil.punkte": "Dots", "ge.stil.nummern": "Numbered tabs",
-    "ge.stil.pillen": "Pills", "ge.stil.liste": "List", "ge.seitennamen": "Station names", "ge.kennzahl": "Show a figure per station",
-    "ge.bereiche": "Areas", "ge.dazu": "+ Add building block …", "ge.hoch": "up", "ge.runter": "down",
-    "ge.nach": "to another area", "ge.weg": "remove", "ge.als": "Wrapper",
-    "ge.als.ohne": "no wrapper", "ge.als.kasten": "Box", "ge.als.fach": "Fold", "ge.als.klappe": "Flap",
-    "ge.speichern": "Save", "ge.datei": "As file …", "ge.gespeichert": "Saved.",
-    "ge.verwerfen": "Discard unsaved changes?",
-    "bs.fahrplan": "Route (stations)", "bs.seite": "Place for the station",
+    "st.bauteile": (n) => `${n} elements`,
+    "ti.terminplan": "Schedule", "ti.mengen": "Quantities", "ti.anleitung": "Guide",
+    "pr.fertig": "complete",
+    "pr.schliessen": "close ×", "ti.modell": "Model", "ti.abschnitte": "Sections", "ti.filme": "Films",
+    // building blocks (bs.<id>)
+    "ti.weitere": "More",
     "bs.ansicht": "3D view", "bs.3d-legende": "3D: legend", "bs.3d-ansichtwahl": "3D: choose view", "bs.3d-farbe": "3D: colour",
     "bs.3d-schalter": "3D: growing walls, cut lines", "bs.3d-zeitregler": "3D: play and cut-off date",
     "bs.terminplan": "Schedule", "bs.tp-sollist": "Schedule: status date and baseline", "bs.tp-spalten": "Schedule: columns",
-    "bs.tp-austausch": "Schedule: import, export, print", "bs.tp-bearbeiten": "Schedule: undo",
+    "bs.tp-austausch": "Schedule: import, export, print", 
     "bs.mengen": "Quantities", "bs.kosten": "Costs", "bs.takt": "Takt (line of balance, crew load)", "bs.regeln": "Trade sequence (rules)",
     "bs.konflikte": "Conflicts", "bs.zeitleiste": "Trade timeline", "bs.abschnitte": "Sections", "bs.kolonnen": "Crews",
     "bs.leistung": "Output rates", "bs.kalender": "Working calendar", "bs.szenarien": "Scenarios", "bs.filme": "Films",
-    "bs.kennzahlen": "Key figures", "bs.stand": "Status (date, trades at work)", "bs.menue": "Save/open project, language",
-    "bs.anleitung": "Guide", "bs.layoutWechsel": "Change layout", "bs.ansichtKnoepfe": "3D views as buttons",
-    "bs.abspielen": "Play", "bs.marke": "Wordmark", "bs.projektname": "Project name", "bs.seitenname": "Station name (large)",
-    "bs.springe": "Button to a station", "bs.umschalter": "Button for a hidden area",
-    "ge.technisch": "Technical names", "ge.technischTitel": "Names of areas and building blocks as they appear in the layout file, also as labels over the layout (Alt+T)",
-    "ge.gestaltung": "Look", "ge.akzent": "Accent colour", "ge.eigenerWert": "own value instead of the frame's",
-    "ge.schrift": "Font", "ge.groesse": "Font size", "ge.wieRahmen": "as frame", "ge.zuruecksetzen": "as frame",
-    "ge.gestaltungWeg": "Reset look",
-    "ge.palette": "Palette", "ge.palette.hellgrau": "Light grey", "ge.palette.papier": "Paper", "ge.palette.dunkelgrau": "Dark grey",
-    "ge.form": "Shape", "ge.form.rund": "round", "ge.form.eckig": "square",
-    "ge.gestaltungLaden": "Load look …", "ge.gestaltungLadenTitel": "a studio-gestaltung/1 file (also from LV-Studio): palette, shape, colour, font, size; sizes stay",
-    "ge.gestaltungDatei": "Look as file …", "ge.gestaltungDateiTitel": "palette, shape, colour, font and size as studio-gestaltung/1, for other layouts and LV-Studio",
-    "ge.gestaltungGelesen": (d, n) => `Look taken from ${d}${n ? `, ${n} unknown entries skipped` : ""}.`,
-    "gestaltung.keine": "The file is not a look (studio-gestaltung/1).",
-    "wahl.haus": (n) => `Look “${n}” applies to all layouts.`, "wahl.hausOhneName": "unnamed", "wahl.hausWeg": "remove",
-    "wahl.hausGelesen": (d, n) => `Look from ${d} now applies to all layouts${n ? `, ${n} unknown entries skipped` : ""}.`,
-    "ge.schrift.system": "System", "ge.schrift.calibri": "Calibri", "ge.schrift.serif": "Serif (Georgia)", "ge.schrift.mono": "Typewriter",
-    "ge.mass.seite-breite": "Width of the side column", "ge.mass.seite-breit": "Width of the side column (quantities)", "ge.mass.modell-zeit": "Height of the timeline (model)",
-    "ge.mass.ti-3d": "Width of the 3D view", "ge.mass.ti-werkzeuge": "Width of the tools", "ge.mass.ti-zeit": "Height of the timeline",
-    "ge.mass.pr-unten": "Height of the timeline", "ge.mass.pr-schublade": "Width of the drawer", "ge.mass.rt-wort": "Size of the big word",
-    "ge.raster": "Grid", "ge.rasterHinweis": "Columns and rows as in CSS (e.g. 1fr 340px). One line per row with the area names, separated by spaces; a name filling several cells must form a rectangle. “.” leaves a cell empty.",
-    "ge.spalten": "Columns", "ge.zeilen": "Rows", "ge.rasterBereiche": "Areas",
-    "ge.rasterFehler.leer": "The grid needs at least one area.", "ge.rasterFehler.spalten": "Every row needs the same number of names.",
-    "ge.rasterFehler.name": "Names: lower case, starting with a letter, only a–z, 0–9 and -.",
-    "ge.rasterFehler.rechteck": (n) => `“${n}” is not a rectangle.`,
-    "layout.raster.name": "Own grid", "layout.raster.text": "Columns, rows and areas as you like.",
-    "ber.links": "Header left", "ber.mitte": "Header middle", "ber.rechts": "Header right", "ber.flaeche": "Area", "ber.fuss": "Footer",
-    "ber.reiter": "Tab bar", "ber.wort": "Big word", "ber.3d": "3D", "ber.plan": "Plan", "ber.menue": "Tools menu",
-    "ber.faecher": "Tool folds", "ber.zeit": "Below the 3D", "ber.buehne": "Stage", "ber.titel": "Title", "ber.ansichten": "Views",
-    "ber.unten": "Bottom", "ber.ecke": "Corner", "ber.schublade-kopf": "Drawer top", "ber.schublade-seite": "Drawer", "ber.kopf": "Header",
-    "ber.seiten": "Route", "ber.haupt": "Main area", "ber.rand": "Side",
-    "layout.schlicht.name": "Plain (test)", "layout.schlicht.text": "Test layout made only from a layout file: the route as a list, the station below.",
-    "layout.stapel.name": "Stack",
-    "layout.stapel.text": "A calm sheet like LV Studio's Stapel: the route on top, model · sections · schedule · takt · quantities · costs · films.",
-    "layout.reiter.name": "Tabs", "layout.reiter.text": "Like LV Studio's Reiter: numbered index tabs, grey and paper tones.",
-    "layout.tisch.name": "4D planning desk", "layout.tisch.text": "3D and schedule side by side, tools on the right, timeline below. For planning.",
-    "layout.praesentation.name": "4D presentation", "layout.praesentation.text": "Large 3D with the date and the trades at work, views as buttons. For meetings.",
-    "wahl.frage": "Which layout should Bauablauf-Studio show?",
-    "wahl.text": "All of them work with the same project and the same functions. You can change the choice at any time under \"Layout\" without losing anything.",
-    "wahl.thema": "Light or dark?", "wahl.hell": "Light", "wahl.dunkel": "Dark", "wahl.oeffnen": "Open",
+    "bs.kennzahlen": "Key figures", "bs.stand": "Status (date, trades at work)", "bs.menue": "Menu", "bs.eigenschaften": "Properties", "bs.gliederung": "Model outline", "bs.praesentation": "Presentation", "bs.zurueck": "End the presentation", "bs.ablage": "Files", "bs.modellpruefung": "Model check", "bs.fensterKnopf": "Symbol for a window", "bs.leisteKnopf": "Expand bar", "bs.einstellungen": "Settings", "bs.verlauf": "Undo, redo", "bs.speichern": "Save project", "bs.thema": "Light / dark", "bs.vollbild": "Full screen",
+    "bs.anleitung": "Guide", "bs.ansichtKnoepfe": "3D views as buttons",
+    "bs.abspielen": "Play", "bs.marke": "Wordmark", "bs.projektname": "Project name",
+    "bs.springe": "Button to a station",
   },
 };

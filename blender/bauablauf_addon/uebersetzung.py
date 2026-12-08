@@ -49,6 +49,12 @@ EN = {
     "Rohbau": "Structure",
     "Rohbau + TGA": "Structure + services",
     "Bilder je Woche": "Frames per week",
+    "Farbe im Bau": "Colour during construction",
+    "Grün": "Green",
+    "Gewerk": "Trade",
+    "Bauteile im Bau grün, wie Bonsai sie zeigt": "Elements under construction in green, as Bonsai shows them",
+    "Bauteile im Bau in der Farbe ihres Gewerks, mit Legende im Bild": "Elements under construction in their trade's colour, with a legend in the frame",
+    "Zur Ansicht das IFC in Bonsai öffnen: File › Open IFC Project": "To view it, open the IFC in Bonsai: File › Open IFC Project",
     "Als Video": "As video",
     "Fokus": "Focus",
     "Ordner": "Folder",
@@ -121,8 +127,8 @@ EN = {
     "Wie viele Videobilder eine Bauwoche dauert (24 Bilder = 1 Sekunde)":
         "How many video frames one construction week lasts (24 frames = 1 second)",
     "Aus: nur Standbilder (schnell, zum Prüfen)": "Off: stills only (quick check)",
-    "Kamera auf einen Bauabschnitt richten, z. B. BA2 (leer: ganzes Modell)":
-        "Frame the camera on one construction section, e.g. BA2 (empty: whole model)",
+    "Kamera auf einen Bauabschnitt richten: voller Name wie „Haus BA2“ oder kurz „BA2“, wenn eindeutig (leer: ganzes Modell)":
+        "Frame the camera on one construction section: full name like “Haus BA2”, or “BA2” if unique (empty: whole model)",
     "Ordner für Filme und Bilder (leer: render/ neben dem IFC)":
         "Folder for films and images (empty: render/ next to the IFC)",
     "Erst Modell laden oder analysieren": "Load or analyse a model first",

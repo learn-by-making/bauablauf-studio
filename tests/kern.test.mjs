@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { erzeugeKern, PROJEKT_FORMAT } from "../app/kern.js";
+import { erzeugeKern } from "../app/kern.js";
+import { PROJEKT_FORMAT } from "../app/planweg.js";
 import { planen } from "../app/engine.js";
 
 const analyse = JSON.parse(readFileSync(new URL("../demo/analyse/eichenhain.json", import.meta.url), "utf8"));
@@ -151,7 +152,7 @@ test("Decken nach Geometrie: im Ziegelhof beginnt keine Wand vor der Decke, auf 
     const ug = ziegelhof.elemente.find((e) => e.name === "Decke über UG");
     assert.ok(boeden.some((v) => v.elemente.includes(ug.id)));
     for (const w of p.vorgaenge.filter((v) => v.gewerk === "Rohbau Wände und Stützen" && v.geschossIndex > 0)) {
-      // the slab it stands on: its section's (slabs are split by section, T6), else the other sections'
+      // the slab it stands on: its section's (slabs are split by section), else the other sections'
       const hier = boeden.filter((v) => v.geschoss === w.geschoss), eigene = hier.filter((v) => v.abschnitt === w.abschnitt);
       for (const b of eigene.length ? eigene : hier) assert.ok(w.tagAnfang > b.tagEnde, `${w.name} vor ${b.name}`);
       for (const b of boeden.filter((v) => v.geschossIndex === w.geschossIndex + 1)) assert.ok(b.tagAnfang > w.tagAnfang, `${b.name} vor ${w.name}`);

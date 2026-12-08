@@ -14,6 +14,8 @@
 //
 // GPL-3.0-or-later, part of bauablauf-4d.
 
+import { symbol } from "./symbole.js";
+
 /** The built-in column sets; the user's own sets are kept in the core (kern.tabelle.saetze). */
 export const SPALTEN_SAETZE = {
   standard: ["nr", "ind", "name", "dauer", "anfang", "ende", "vor", "puffer", "abg", "bauteile"],
@@ -93,6 +95,10 @@ export function tabelleLesen(text, trenner = null) {
   return zeilen;
 }
 
+/** The rows that are not empty, each with its line in the file as Excel shows it ({ r, zeile }, from 1):
+ * the readers of exchange files report errors at that line. */
+export const zeilenMitNummer = (zeilen) => zeilen.map((r, i) => ({ r, zeile: i + 1 })).filter(({ r }) => r.some((c) => String(c).trim()));
+
 /** Rows of cells as text: tab-separated for the clipboard, ";" for German Excel CSV. */
 export function tabelleSchreiben(zeilen, trenner = "\t") {
   const zelle = (x) => { const s = String(x ?? ""); return /["\n\r]/.test(s) || s.includes(trenner) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -138,7 +144,8 @@ export const datumLang = (u, s) => (s ? tagDatum(s).toLocaleDateString(u.kern.lo
 export const zahlText = (u, n, stellen = 0) => (n == null || Number.isNaN(n) ? "" : (+n).toLocaleString(u.kern.locale(), { maximumFractionDigits: stellen }));
 const zahlKopie = (u, n, stellen = 2) => (n == null || Number.isNaN(n) ? "" : (+n).toLocaleString(u.kern.locale(), { maximumFractionDigits: stellen, useGrouping: false }));
 const vorzeichen = (u, n) => (n == null ? "" : `${n > 0 ? "+" : ""}${n} ${u.t("tp.t")}`);
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// text into HTML (&, <, >, "): the one copy; the views and windows import it
+export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function datumOderFehler(u, text) {
   const d = datumLesen(text);
@@ -163,7 +170,7 @@ export function eingebauteSpalten() {
       wert: (v, u) => u.nummer.get(v.schluessel), text: (v, u) => String(u.nummer.get(v.schluessel) ?? ""), summe: (z) => String(z.nr) },
     { id: "ind", titel: () => "ⓘ", titelLang: T("tp.h.indTitel"), art: "text", breite: 34,
       wert: (v) => (v.geaendert ? 1 : 0) + (v.nichtVor ? 2 : 0), text: (v) => `${v.geaendert ? "✎" : ""}${v.nichtVor ? "📌" : ""}`,
-      html: (v, u) => `${v.geaendert ? `<span title="${esc(u.t("tp.vonHand"))}">✎</span>` : ""}${v.nichtVor ? `<span title="${esc(v.nichtVorLv ? u.t("tp.einschrLv", datumKurz(u, v.nichtVor), v.nichtVorLv.los ? `Los ${v.nichtVorLv.los}` : v.nichtVorLv.gewerk, v.nichtVorLv.zuschlag && datumKurz(u, v.nichtVorLv.zuschlag), v.nichtVorLv.vorlaufTage) : u.t("tp.einschr", datumKurz(u, v.nichtVor)))}">📌</span>` : ""}`, kopie: () => "" },
+      html: (v, u) => `${v.geaendert ? `<span title="${esc(u.t("tp.vonHand"))}">${symbol("vonHand")}</span>` : ""}${v.nichtVor ? `<span title="${esc(v.nichtVorLv ? u.t("tp.einschrLv", datumKurz(u, v.nichtVor), v.nichtVorLv.los ? `Los ${v.nichtVorLv.los}` : v.nichtVorLv.gewerk, v.nichtVorLv.zuschlag && datumKurz(u, v.nichtVorLv.zuschlag), v.nichtVorLv.vorlaufTage) : u.t("tp.einschr", datumKurz(u, v.nichtVor)))}">📌</span>` : ""}`, kopie: () => "" },
     { id: "ampel", titel: () => "●", titelLang: T("tp.h.ampelTitel"), art: "auswahl", breite: 30,
       wert: (v) => v.abw?.ampel || "", text: (v, u) => (v.abw?.ampel ? u.t("ampel." + v.abw.ampel) : ""),
       html: (v, u) => (v.abw?.ampel ? `<span class="tp-ampel a-${v.abw.ampel}" title="${esc(u.t("ampel." + v.abw.ampel))}"></span>` : "") },

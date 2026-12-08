@@ -4,13 +4,19 @@
 //                    [--projekt=datei.bauablauf.json] [--status=2027-06-30] [--fruehester=fruehester-beginn.json]
 // --land: state for the public holidays (default BE), "keins" = only Monday–Friday.
 // --frei: closures (Betriebsferien). --projekt: take the whole scenario from a project file
-// saved in Bauablauf-Studio (bauablauf-projekt/1 or /2, with its actuals). --status: status
-// date (work after it is rescheduled). --fruehester: LV-Studio's earliest start per Los
-// (lvstudio-fruehester-beginn/1) as "Anfang nicht früher als". The chosen baseline of a project
-// file goes into each task as basisStart / basisEnde. Writes plan.json (bauablauf-plan/1) and
-// plan.xml (MS Project XML).
+// saved in Bauablauf-Studio (bauablauf-projekt/1, /2 or /3, with its actuals and baselines); the
+// other options change it (optionen, kolonnen and leistung per entry). --status: status date (work
+// after it is rescheduled). --fruehester: LV-Studio's earliest start per Los
+// (lvstudio-fruehester-beginn/1) as "Anfang nicht früher als". Goes the same way as the app
+// (planweg.js): the chosen baseline and the variances in each task, the costs (bauablauf-kosten/1)
+// in the plan, and the colour that applies per trade (farben: the project file's own colours, else the
+// trade colours), so plan.json is the app's "Plan exportieren". Writes plan.json (bauablauf-plan/1)
+// and plan.xml (MS Project XML).
 import { readFileSync, writeFileSync } from "node:fs";
-import { planen, msProjectXml } from "./engine.js";
+import { basename } from "node:path";
+import { msProjectXml } from "./engine.js";
+import { planweg, planJson, projektLesen, zustandErgaenzen } from "./planweg.js";
+import { fruehesterBeginnLesen } from "./formate/lvstudio.js";
 
 const [ein, aus, ...rest] = process.argv.slice(2);
 const opt = (name) => rest.find((a) => a.startsWith(`--${name}=`))?.split("=").slice(1).join("=");
@@ -18,30 +24,39 @@ const paare = (s) => Object.fromEntries((s || "").split(",").filter(Boolean).map
   const [k, v] = p.split("=");
   return [k, isNaN(+v) ? v : +v];
 }));
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const datum = (name) => {
+  const d = opt(name);
+  if (d !== undefined && !(ISO.test(d) && !isNaN(new Date(d)))) throw new Error(`--${name}=${d}: kein Datum (JJJJ-MM-TT)`);
+  return d;
+};
 const analyse = JSON.parse(readFileSync(ein, "utf8"));
-const projekt = opt("projekt") ? JSON.parse(readFileSync(opt("projekt"), "utf8")) : null;
-if (projekt && !/^bauablauf-projekt\/[12]$/.test(projekt.format)) throw new Error(`${opt("projekt")}: keine Projektdatei (bauablauf-projekt/1 oder /2)`);
-const szenario = projekt ? { ...projekt.zustand } : { start: "2027-03-01" };
-if (opt("start")) szenario.start = opt("start");
-if (opt("status")) szenario.statusdatum = opt("status");
-if (opt("fruehester")) {
-  const f = JSON.parse(readFileSync(opt("fruehester"), "utf8"));
-  if (f.format !== "lvstudio-fruehester-beginn/1") throw new Error(`${opt("fruehester")}: kein lvstudio-fruehester-beginn/1`);
-  szenario.fruehesterBeginn = f;
+let zustand = {};
+if (opt("projekt")) {
+  const p = projektLesen(analyse, readFileSync(opt("projekt"), "utf8"), { projekt: analyse.projekt, elemente: analyse.elemente.length });
+  for (const a of p.abweichungen) console.warn(`Achtung, ${opt("projekt")}: ${a}`);
+  zustand = p.zustand;
 }
-if (opt("optionen")) szenario.optionen = paare(opt("optionen"));
-if (opt("kolonnen")) szenario.kolonnen = paare(opt("kolonnen"));
+if (opt("start")) zustand.start = datum("start");
+if (opt("status")) zustand.statusdatum = datum("status");
+if (opt("fruehester")) {
+  try { zustand.fruehesterBeginn = fruehesterBeginnLesen(readFileSync(opt("fruehester"), "utf8"), basename(opt("fruehester"))); }
+  catch (e) { throw new Error(`${opt("fruehester")}: ${e.message}`); }
+}
+if (opt("optionen")) zustand.optionen = { ...(zustand.optionen || {}), ...paare(opt("optionen")) };
+if (opt("kolonnen")) zustand.kolonnen = { ...(zustand.kolonnen || {}), ...paare(opt("kolonnen")) };
 if (opt("land") || opt("frei")) {
-  szenario.kalender = { ...(szenario.kalender || {}) };
-  if (opt("land")) szenario.kalender.bundesland = opt("land") === "keins" ? "" : opt("land").toUpperCase();
-  if (opt("frei")) szenario.kalender.schliesszeiten = opt("frei").split(",").map((b) => { const [von, bis] = b.split(".."); return { von, bis: bis || von }; });
+  zustand.kalender = { ...(zustand.kalender || {}) };
+  if (opt("land")) zustand.kalender.bundesland = opt("land") === "keins" ? "" : opt("land").toUpperCase();
+  if (opt("frei")) zustand.kalender.schliesszeiten = opt("frei").split(",").map((b) => { const [von, bis] = b.split(".."); return { von, bis: bis || von }; });
 }
 if (opt("leistung")) {
-  szenario.leistung = { ...(szenario.leistung || {}) };
-  for (const [k, v] of Object.entries(paare(opt("leistung")))) { const [g, e] = k.split("."); (szenario.leistung[g] ||= {})[e] = v; }
+  zustand.leistung = { ...(zustand.leistung || {}) };
+  for (const [k, v] of Object.entries(paare(opt("leistung")))) { const [g, e] = k.split("."); zustand.leistung[g] = { ...(zustand.leistung[g] || {}), [e]: v }; }
 }
-const plan = planen(analyse, szenario);
-writeFileSync(aus, JSON.stringify(plan, null, 1));
+zustand = zustandErgaenzen(analyse, zustand);  // the options are cleaned like the app's input
+const plan = planweg(analyse, zustand);
+writeFileSync(aus, planJson(analyse, zustand, { plan }));
 writeFileSync(aus.replace(/\.json$/, ".xml"), msProjectXml(plan));
 console.log(`${plan.projekt}: ${plan.vorgaenge.length} Vorgänge in ${plan.abschnitte.length} Abschnitten, ${plan.start} – ${plan.ende} (${plan.wochen} Wochen, ${plan.arbeitstage} Arbeitstage), Spitze ${plan.spitzeParallel} parallel`);
 console.log(`  Kalender: ${plan.kalender.bundesland ? `Feiertage ${plan.kalender.bundesland}` : "nur Mo–Fr"}${plan.kalender.schliesszeiten.length ? `, ${plan.kalender.schliesszeiten.length} Schließzeit(en)` : ""}`

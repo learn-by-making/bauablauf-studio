@@ -1,6 +1,6 @@
 [project]
 name = "bauablauf"
-version = "0.1.0"
+version = "0.2.0"
 description = "4D schedule and 5D cash flow from IFC, with GAEB LV export"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.10"

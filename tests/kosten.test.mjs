@@ -129,6 +129,45 @@ test("CSV-Tabellen: Spalten, deutsches Zahlenformat, Kostenspalten im Terminplan
   assert.match(k.zellenText([v.schluessel], ["kostenWert"]), /^\d+(,\d+)?$/);
 });
 
+test("Kosten-JSON: trägt die Spalten jeder Tabelle (Schlüssel, Titel, Art), wie die App sie schreibt", () => {
+  const k = neuerKern(analyse, { sprache: "de" });
+  const tab = k.kosten.tabellen;
+  assert.deepEqual(Object.keys(tab), Object.keys(k.KOSTEN_TABELLEN));
+  for (const [name, def] of Object.entries(tab)) {
+    assert.equal(def.datei, k.KOSTEN_TABELLEN[name].datei);
+    assert.ok(def.spalten.every((s) => s.schluessel && s.titel.de && s.titel.en && "tdmqpr".includes(s.art)), name);
+    assert.deepEqual(def.spalten.map((s) => s.titel.de), k.kostenTabellen()[name].kopf, name);
+  }
+  assert.deepEqual(tab.gewerke.spalten.map((s) => s.schluessel), ["gruppe", "wert", "pv", "ev", "ac", "abwTermin", "abwKosten", "ohnePreis"]);
+  assert.deepEqual(JSON.parse(k.exportProjekt()).auswertung.tabellen, tab);
+  assert.deepEqual(JSON.parse(k.exportPlanJson()).kosten.tabellen, tab);
+});
+
+test("scripts/tabellen.py: liest die Spalten aus der Datei und formatiert nur (auch Art r), ohne Spalten eine Meldung", (t) => {
+  const py = ["python", "python3", "py"].find((p) => spawnSync(p, ["--version"]).status === 0);
+  if (!py) { t.skip("kein Python"); return; }
+  const ordner = mkdtempSync(join(tmpdir(), "bauablauf-tabellen-"));
+  const skript = fileURLToPath(new URL("../scripts/tabellen.py", import.meta.url));
+  try {
+    const kosten = { format: "bauablauf-kosten/1", stichtag: "2027-05-03", summen: {},
+      tabellen: { probe: { datei: "Probe", spalten: [{ schluessel: "name", titel: { de: "Name", en: "Name" }, art: "t" },
+        { schluessel: "spi", titel: { de: "Termin-Index", en: "Schedule index" }, art: "r" }] } },
+      probe: [{ name: "a", spi: 1.23456 }, { name: "b", spi: null }] };
+    writeFileSync(join(ordner, "plan.json"), JSON.stringify({ kosten }));
+    let r = spawnSync(py, [skript, join(ordner, "plan.json"), join(ordner, "de")], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(readdirSync(join(ordner, "de")), ["Probe.csv"]);
+    assert.equal(readFileSync(join(ordner, "de", "Probe.csv"), "utf8"), "﻿Name;Termin-Index\r\na;1,235\r\nb;\r\n");
+    r = spawnSync(py, [skript, join(ordner, "plan.json"), join(ordner, "en"), "--sprache=en"], { encoding: "utf8" });
+    assert.equal(readFileSync(join(ordner, "en", "Probe.csv"), "utf8"), "﻿Name;Schedule index\r\na;1.235\r\nb;\r\n");
+    delete kosten.tabellen;
+    writeFileSync(join(ordner, "alt.json"), JSON.stringify({ kosten }));
+    r = spawnSync(py, [skript, join(ordner, "alt.json"), join(ordner, "alt")], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /Spalten/);
+  } finally { rmSync(ordner, { recursive: true, force: true }); }
+});
+
 test("scripts/tabellen.py schreibt dieselben CSV-Dateien wie die App", (t) => {
   const py = ["python", "python3", "py"].find((p) => spawnSync(p, ["--version"]).status === 0);
   if (!py) { t.skip("kein Python"); return; }

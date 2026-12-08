@@ -2,15 +2,18 @@
 # gallery, model analysis and the Bauablauf-Studio app.
 param(
     [string]$Blender = "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe",
-    [string[]]$Projekte = @("werkhof", "praxishaus", "eichenhain", "buerohaus", "kulturcampus")
+    [string[]]$Projekte = @("werkhof", "praxishaus", "eichenhain", "buerohaus")
 )
 $root = Split-Path $PSScriptRoot -Parent
+# Python tests first: build no demo from code that fails them
+$env:BLENDER = $Blender
+& pwsh -NoProfile -File "$root\scripts\python_tests.ps1"
+if ($LASTEXITCODE) { throw "Python-Tests fehlgeschlagen, keine Demos gebaut" }
 $settings = @{
     werkhof      = @{ ifc = "Werkhof_Muehlbach";        fpw = 30; geschosse = @("EG", "OG");         fokus = @() }
     praxishaus   = @{ ifc = "Praxishaus_Rosengarten";   fpw = 40; geschosse = @("EG", "1OG", "2OG"); fokus = @() }
     eichenhain   = @{ ifc = "Buerohaus_Eichenhain";     fpw = 30; geschosse = @("EG", "1OG", "2OG", "3OG"); fokus = @(); video = $true }
     buerohaus    = @{ ifc = "Buerohaus_Kanalbogen";     fpw = 18; geschosse = @("EG", "2OG", "4OG"); fokus = @() }
-    kulturcampus = @{ ifc = "Kulturcampus_Wiesenhang";  fpw = 24; geschosse = @();                  fokus = @("H-OG:BA1", "W-2OG:BA2", "S-EG:BA3") }
     # not in the default list: run with -Projekte ziegelhof (then also scripts/kosten.py, scripts/analyse.py
     # and node scripts/stand_ziegelhof.mjs for the cost page and the project file "Stand Monat 4")
     ziegelhof    = @{ ifc = "Buerohaus_Ziegelhof";      fpw = 24; geschosse = @("EG", "1OG", "3OG"); fokus = @(); video = $true }
@@ -21,7 +24,7 @@ foreach ($p in $Projekte) {
     $out = "$root\demo\$p\render"
     & $Blender -b --python "$root\scripts\erzeugen.py" -- $p
     & $Blender -b --python "$root\blender\render_4d.py" -- $ifc $out "--fpw=$($s.fpw)"
-    if ($p -ne "kulturcampus") { & $Blender -b --python "$root\blender\render_4d.py" -- $ifc $out --schnitt "--fpw=$($s.fpw)" }
+    & $Blender -b --python "$root\blender\render_4d.py" -- $ifc $out --schnitt "--fpw=$($s.fpw)"
     foreach ($g in $s.geschosse) {
         & $Blender -b --python "$root\blender\render_4d.py" -- $ifc $out "--geschoss=$g"
         if ($s.video) { & $Blender -b --python "$root\blender\render_4d.py" -- $ifc $out "--geschoss=$g" --video "--fpw=$($s.fpw)" }

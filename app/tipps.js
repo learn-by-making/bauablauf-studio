@@ -1,7 +1,7 @@
 // Tipps (nach LV-Studios Entscheidung 0044, eigener Code): ein kurzer Tipp beim Zeigen auf eine
-// Station im Fahrplan oder auf einen Baustein, und ein Fenster beim ersten Besuch jeder Station.
-// Die Tipps hängen an Station und Baustein, nicht am Layout; so hat jedes Layout, auch ein eigenes,
-// alle Tipps. Kein DOM: tests/tipps.test.mjs prüft die Abdeckung. Die Anzeige steht in hilfen.js.
+// Station oder auf einen Baustein, und ein Fenster beim ersten Besuch jeder Station. Die Tipps
+// hängen an Station und Baustein, nicht am Ort im Layout. Kein DOM: tests/tipps.test.mjs prüft die
+// Abdeckung. Die Anzeige steht in hilfen.js.
 //
 // Anker (wie in LV-Studio `art:id`):  station:<id>   baustein:<id>
 // Texte in texte.js:  tipp.station.<id>.kurz / .lang     tipp.baustein.<id>.kurz
@@ -15,7 +15,7 @@ export const STATIONEN = [...Object.keys(SEITEN), "weitere"];
 export const OHNE_TIPP = {
   marke: "nur der Schriftzug",
   projektname: "nur der Name des Projekts",
-  seitenname: "wiederholt den Namen der Station",
+  logo: "nur das Logo",
 };
 /** höchstens so lang ist ein kurzer Tipp */
 export const KURZ_MAX = 80;
@@ -55,10 +55,10 @@ export function verwaisteTipps(texte) {
     .filter((a, i, l) => l.indexOf(a) === i && !JE_ANKER.has(a));
 }
 
-/** Der Tipp für den ersten Besuch einer Station, oder null: nicht bei „Tipps aus“, nicht im Gestalter,
- *  nicht zweimal, nicht solange ein anderes Fenster offen ist. */
-export function erstbesuchTipp(station, { aus = false, gesehen = [], gestalter = false, offen = null } = {}) {
-  if (aus || gestalter || offen || gesehen.includes(station)) return null;
+/** Der Tipp für den ersten Besuch einer Station, oder null: nicht bei „Tipps aus“, nicht zweimal,
+ *  nicht solange ein anderes Fenster offen ist. */
+export function erstbesuchTipp(station, { aus = false, gesehen = [], offen = null } = {}) {
+  if (aus || offen || gesehen.includes(station)) return null;
   const x = tippAm(`station:${station}`);
   return x && x.art !== "hover" ? x : null;
 }

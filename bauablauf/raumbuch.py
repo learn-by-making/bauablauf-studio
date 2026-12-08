@@ -9,6 +9,7 @@ import ifcopenshell
 import ifcopenshell.util.element
 
 from .modell import PSET_BAUTEIL, PSET_RAUM
+from .zugehoerigkeit import Zugehoerigkeit
 
 SPALTEN = ["Raum-Nr.", "Raumbezeichnung", "Geschoss", "Fläche [m²]", "Umfang [m]", "LH", "Belag Boden",
            "Wand", "Decke", "Sockel", "Öffnungen [m²]", "Nutzungsart", "Bemerkung"]
@@ -51,16 +52,6 @@ def tuer_raeume(door) -> list:
     return list(dict.fromkeys(raeume))
 
 
-def _geschoss(element):
-    """The storey an element is in, also when it is a part of an assembly (e.g. a door in a curtain wall)."""
-    while element is not None:
-        container = ifcopenshell.util.element.get_container(element)
-        if container is not None:
-            return container
-        element = ifcopenshell.util.element.get_aggregate(element)
-    return None
-
-
 def _material(element) -> str:
     """The element's IfcMaterial (or its type's); without one, the name of its surface style."""
     m = ifcopenshell.util.element.get_material(element, should_skip_usage=True)
@@ -97,18 +88,19 @@ def tuerliste_csv(f: ifcopenshell.file) -> str:
     def raum_text(space) -> str:
         return " ".join(x for x in (space.Name, space.LongName) if x)
 
+    zugehoerigkeit = Zugehoerigkeit(f)
     zeilen = []
     for door in f.by_type("IfcDoor"):
         common = ifcopenshell.util.element.get_pset(door, "Pset_DoorCommon") or {}
         qto = ifcopenshell.util.element.get_pset(door, "Qto_DoorBaseQuantities") or {}
         zuordnung = ifcopenshell.util.element.get_pset(door, "LVS_Zuordnung") or {}
         raeume = tuer_raeume(door)
-        storey = _geschoss(door)
+        g = zugehoerigkeit.geschoss_von(door)
         rauch = common.get("SmokeStop")
-        zeilen.append(((storey.Elevation or 0.0) if storey else 0.0, door.Name or "", [
+        zeilen.append((g.hoehe_m, door.Name or "", [
             door.Tag or door.Name or "",
             raum_text(raeume[0]) if raeume else "", raum_text(raeume[1]) if len(raeume) > 1 else "",
-            (storey.Name or "") if storey else "", _typ(door),
+            g.name, _typ(door),
             _zahl(door.OverallWidth or qto.get("Width"), 3), _zahl(door.OverallHeight or qto.get("Height"), 3),
             str(common.get("FireRating") or ""), "" if rauch is None else ("ja" if rauch else "nein"),
             _material(door), str(zuordnung.get("OZ") or "").replace(";", ", "),

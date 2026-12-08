@@ -2,8 +2,12 @@
 // rates, working calendar, scenarios, films, a compact trade timeline, the project file menu
 // and the language switch. Each one only uses the core; texts come from kern.t (texte.js).
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
+import { esc, datumLang } from "../tabelle.js";
+import { symbol } from "../symbole.js";
+import { istZwischenstand } from "../zwischenstand.js";
+
+// a token's value; a name without a value gets the faint ink (no fixed colour)
+const css = (v) => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue(v).trim() || s.getPropertyValue("--ink-faint").trim(); };
 const datum = (kern, iso, format) => new Date(iso + "T00:00:00Z").toLocaleDateString(kern.locale(), { timeZone: "UTC", ...format });
 const zahl = (kern, v) => v.toLocaleString(kern.locale());
 
@@ -40,11 +44,9 @@ export function montiereAbschnitte(wurzel, kern) {
     const glHtml = kern.quelle === "eigen" && wahl.length > 1 ? `<p class="pn-hinweis pn-nurskizze">${t("ab.gliederung")}: ${t("q.nurSkizze")}</p>` : wahl.length < 2 ? "" : `<label class="pn-feld">${t("ab.gliederung")} <select class="pn-gliederung">${wahl.map((g) => `<option value="${g}">${t("ab.gl." + g)}</option>`).join("")}</select></label>
       <label class="pn-feld" ${kern.gliederung === "kg" ? "" : "hidden"}>${t("ab.kgEbene")} <select class="pn-kgebene"><option value="3">${t("ab.kg3")}</option><option value="2">${t("ab.kg2")}</option></select></label>
       <p class="pn-hinweis">${t("ab.glHinweis")}</p>`;
+    // the model check itself is in the window Hinweise; here only a pointer to it
     const n = unsicher.reduce((s, g) => s + g.elemente.length, 0);
-    const pruefHtml = !n ? `<p class="pn-hinweis">${t("mp.keine")}</p>` : `<details class="pn-pruef"><summary>${t("mp.titel", zahl(kern, n))}</summary>
-      <p class="pn-hinweis">${t("mp.waehlen")}</p>
-      ${unsicher.map((g, i) => `<button class="pn-pruef-zeile" data-i="${i}" title="${esc([g.ve, g.grund].filter(Boolean).join(" · "))}">
-        <span class="pn-pruef-${g.sicherheit}">${esc(t("mp." + g.sicherheit) || g.sicherheit)}</span> ${esc(t("mp.zeile", zahl(kern, g.elemente.length), g.typ))}</button>`).join("")}</details>`;
+    const pruefHtml = `<p class="pn-hinweis pn-verweis">${n ? t("mp.titel", zahl(kern, n)) : t("mp.keine")} <button class="link" data-fenster="hinweise">${t("fe.hinweise")} →</button></p>`;
     wurzel.innerHTML = A.gebaeude.map((gb) => {
       const id = z.optionen[gb.gebaeude];
       const opts = gb.optionen.map((o) => {
@@ -70,9 +72,7 @@ export function montiereAbschnitte(wurzel, kern) {
       eb.value = String(z.kgEbene);
       eb.onchange = () => { const r = kern.setzeGliederung("kg", +eb.value); if (r.warnung) hinweis(r.warnung); };
     }
-    wurzel.querySelectorAll(".pn-pruef-zeile").forEach((b) => {
-      b.onclick = () => kern.waehle({ elemente: unsicher[+b.dataset.i].elemente, quelle: "modellpruefung" });
-    });
+    wurzel.querySelector("[data-fenster]").onclick = () => kern.dienste.fenster?.oeffnen("hinweise");
     wurzel.querySelectorAll(".pn-option").forEach((s) => {
       s.onchange = () => {
         const gb = s.closest("[data-gb]").dataset.gb;
@@ -86,6 +86,158 @@ export function montiereAbschnitte(wurzel, kern) {
     wurzel.querySelector(".pn-start").onchange = (e) => kern.setzeStart(e.target.value);
   };
   kern.on("plan", zeichnen); kern.on("ansichten", zeichnen); zeichnen();
+}
+
+/** Model check: elements whose trade or task was guessed with low or medium certainty; a click selects them. */
+export function montiereModellpruefung(wurzel, kern) {
+  const t = kern.t, unsicher = kern.unsicher();
+  wurzel.classList.add("pn-modellpruefung");
+  const n = unsicher.reduce((s, g) => s + g.elemente.length, 0);
+  wurzel.innerHTML = !n ? `<p class="pn-hinweis">${t("mp.keine")}</p>` : `<p class="pn-hinweis">${t("mp.titel", zahl(kern, n))}. ${t("mp.waehlen")}</p>
+    ${unsicher.map((g, i) => `<button class="pn-pruef-zeile" data-i="${i}" title="${esc([g.ve, g.grund].filter(Boolean).join(" · "))}">
+      <span class="pn-pruef-${g.sicherheit}">${esc(t("mp." + g.sicherheit) || g.sicherheit)}</span> ${esc(t("mp.zeile", zahl(kern, g.elemente.length), g.typ))}</button>`).join("")}`;
+  wurzel.querySelectorAll(".pn-pruef-zeile").forEach((b) => {
+    b.onclick = () => kern.waehle({ elemente: unsicher[+b.dataset.i].elemente, quelle: "modellpruefung" });
+  });
+}
+
+/** Properties of the selection: the chosen element (class, name, storey, section, task) and the chosen
+ *  task (name, trade, storey, section, start, finish, duration, float). Labels right, values left on
+ *  grey: the values are set by the model and the plan, they are changed where they come from. */
+export function montiereEigenschaften(wurzel, kern) {
+  const t = kern.t;
+  wurzel.classList.add("eg");
+  const datum = (iso) => datumLang({ kern }, iso);
+  const zeilen = (paare) => `<div class="eg-werte">${paare.filter(([, w]) => w !== undefined).map(([k, w]) =>
+    `<span class="eg-k">${t(k)}</span><span class="eg-w" title="${esc(w)}">${esc(w)}</span>`).join("")}</div>`;
+  const kopf = (k, i, n) => `<div class="eg-typ">${t(k)}${n > 1 ? ` <small>${t("eg.vonN", i, n)}</small>` : ""}</div>`;
+  const vorgang = (s) => kern.plan?.vorgaenge.find((v) => v.schluessel === s);
+  const zeichnen = () => {
+    const a = kern.auswahl;
+    const ids = [...(a.direkt?.size ? a.direkt : a.elemente || [])];
+    const el = ids.length ? kern.analyse.elemente.find((e) => e.id === ids[0]) : null;
+    const vs = [...(a.vorgaenge || [])].map(vorgang).filter(Boolean);
+    let html = "";
+    if (el && (a.direkt?.size || a.quelle !== "terminplan")) {
+      const zu = kern.plan?.vorgaenge.filter((v) => v.elemente.includes(el.id)) || [];  // also the pieces of a split element
+      html += kopf("eg.bauteil", 1, ids.length) + zeilen([["eg.klasse", el.klasse], ["eg.name", el.name || ""], ["eg.geschoss", el.geschoss || ""],
+        ["eg.abschnitt", [...new Set(zu.map((v) => v.abschnitt))].join(", ")], ["eg.vorgang", zu.map((v) => v.name).join(", ")]]);
+    }
+    if (vs.length) {
+      const v = vs[0];
+      html += kopf("eg.vorgangTitel", 1, vs.length) + zeilen([["eg.name", v.name], ["eg.gewerk", v.gewerk || ""], ["eg.geschoss", v.geschoss || ""],
+        ["eg.abschnitt", v.abschnitt || ""], ["eg.anfang", datum(v.start)], ["eg.ende", datum(v.ende)],
+        ["eg.dauer", `${zahl(kern, v.dauerAktuell ?? v.dauer)} ${t("eg.at")}`], ["eg.puffer", v.puffer == null ? "" : `${zahl(kern, v.puffer)} ${t("eg.at")}`]]);
+    }
+    wurzel.innerHTML = html || `<p class="pn-hinweis">${t("eg.leer")}</p>`;
+  };
+  kern.on("auswahl", zeichnen); kern.on("plan", zeichnen); zeichnen();
+}
+
+/** Model outline: building › storeys › sections, as a tree. A click on a row selects its elements
+ *  (3D, properties); ▸/▾ folds a branch. Sections come from the tasks of the storey. */
+export function montiereGliederung(wurzel, kern) {
+  const A = kern.analyse, t = kern.t;
+  wurzel.classList.add("gl");
+  const zu = new Set();
+  let gewaehlt = null, knoten = [];
+  const kurz = (name, gebaeude) => name.startsWith(gebaeude) && name.length > gebaeude.length ? name.slice(gebaeude.length).trim() : name;
+  const sammeln = () => {
+    const p = kern.plan, r = [];
+    for (const gb of A.gebaeude) {
+      const els = A.elemente.filter((e) => e.gebaeude === gb.gebaeude);
+      r.push({ id: gb.gebaeude, ebene: 0, name: gb.gebaeude, elemente: els.map((e) => e.id) });
+      const geschosse = (A.geschosse || []).filter((g) => g.gebaeude === gb.gebaeude).sort((a, b) => a.hoehe - b.hoehe);
+      for (const g of geschosse) {
+        const id = `${gb.gebaeude}|${g.name}`;
+        r.push({ id, ebene: 1, name: g.name, elemente: els.filter((e) => e.geschoss === g.name).map((e) => e.id), vater: gb.gebaeude });
+        const ab = new Map();
+        for (const v of p?.vorgaenge || []) {
+          if (v.gebaeude !== gb.gebaeude || v.geschoss !== g.name || !v.abschnitt) continue;
+          if (!ab.has(v.abschnitt)) ab.set(v.abschnitt, new Set());
+          v.elemente.forEach((x) => ab.get(v.abschnitt).add(x));
+        }
+        for (const [name, s] of [...ab].sort((a, b) => a[0].localeCompare(b[0], "de", { numeric: true })))
+          r.push({ id: `${id}|${name}`, ebene: 2, name: kurz(name, gb.gebaeude), elemente: [...s], vater: id });
+      }
+    }
+    return r;
+  };
+  const sichtbar = (k) => { for (let v = k.vater; v; v = knoten.find((x) => x.id === v)?.vater) if (zu.has(v)) return false; return true; };
+  const zeichnen = () => {
+    knoten = sammeln();
+    const hatKinder = new Set(knoten.map((k) => k.vater).filter(Boolean));
+    wurzel.innerHTML = `<div class="gl-baum" role="tree">${knoten.filter(sichtbar).map((k) => `<div class="gl-zeile${k.id === gewaehlt ? " an" : ""}" role="treeitem" tabindex="0" data-id="${esc(k.id)}" aria-level="${k.ebene + 1}"${hatKinder.has(k.id) ? ` aria-expanded="${!zu.has(k.id)}"` : ""} style="padding-left:${4 + k.ebene * 14}px">
+      <span class="gl-klapp">${hatKinder.has(k.id) ? symbol(zu.has(k.id) ? "zugeklappt" : "aufgeklappt") : ""}</span><span class="gl-name">${esc(k.name)}</span><span class="gl-zahl">${zahl(kern, k.elemente.length)}</span></div>`).join("")}</div>`;
+    wurzel.querySelectorAll(".gl-zeile").forEach((z) => {
+      const k = knoten.find((x) => x.id === z.dataset.id);
+      z.onclick = (e) => {
+        if (e.target.closest(".gl-klapp") && hatKinder.has(k.id)) { if (zu.has(k.id)) zu.delete(k.id); else zu.add(k.id); zeichnen(); return; }
+        gewaehlt = k.id; kern.waehle({ elemente: k.elemente, quelle: "gliederung" });
+      };
+      // Enter/Space select; → opens, ← folds a branch (or goes to its parent)
+      z.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); z.click(); return; }
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const auf = e.key === "ArrowRight", kind = hatKinder.has(k.id);
+        if (kind && auf === zu.has(k.id)) { if (auf) zu.delete(k.id); else zu.add(k.id); zeichnen(); wurzel.querySelector(`[data-id="${CSS.escape(k.id)}"]`)?.focus(); }
+        else if (!auf && k.vater) wurzel.querySelector(`[data-id="${CSS.escape(k.vater)}"]`)?.focus();
+      };
+    });
+  };
+  kern.on("plan", zeichnen);
+  kern.on("auswahl", (a) => { if (a.quelle !== "gliederung" && gewaehlt) { gewaehlt = null; zeichnen(); } else if (a.quelle === "gliederung") zeichnen(); });
+  zeichnen();
+}
+
+/** Open a project file chosen by the user (menu ☰ and the Ablage). */
+export async function projektDateiOeffnen(kern, f) {
+  const t = kern.t;
+  try {
+    const text = await f.text();
+    let r = kern.projektOeffnen(text, { datei: f.name });
+    if (!r.geoeffnet && r.abweichungen?.length && !r.fehler) {
+      if (!confirm(`${t("pj.anderesModell")}\n\n• ${r.abweichungen.join("\n• ")}\n\n${t("pj.trotzdem")}`)) return;
+      r = kern.projektOeffnen(text, { trotzdem: true, datei: f.name });
+    }
+    if (r.geoeffnet) { hinweis(t("pj.geoeffnet", f.name, r.szenarien)); kern.melde("datei", { name: f.name, art: "geoeffnet" }); }
+    else hinweis(r.fehler || t("pj.nichtGeoeffnet"), true);
+  } catch (err) { hinweis(err.message, true); }
+}
+
+/** Ablage: the files the app knows in this session: the model (IFC), the project file (opened or
+ *  saved), the last Zwischenstand and the last exports. A browser page cannot see the file system, so it only shows them;
+ *  open and save go through the browser's dialogs. */
+export function montiereAblage(wurzel, kern) {
+  const t = kern.t;
+  wurzel.classList.add("ablage");
+  let projekt = null, zwischenstand = null;
+  const exporte = [];
+  const uhr = (d) => d.toLocaleTimeString(kern.locale(), { hour: "2-digit", minute: "2-digit" });
+  const zeile = (sym, name, status) => `<div class="ablage-zeile"><span class="ablage-sym">${sym}</span><span class="ablage-name" title="${esc(name)}">${esc(name)}</span><span class="ablage-status">${esc(status)}</span></div>`;
+  const zeichnen = () => {
+    wurzel.innerHTML = `<div class="ablage-gruppe">${t("ag.modell")}</div>${zeile("◇", kern.modell.ifc || kern.modell.projekt, t("ag.imProgramm"))}
+      <div class="ablage-gruppe">${t("ag.projekt")}</div>${projekt ? zeile("▭", projekt.name, t(`ag.${projekt.art}`, uhr(projekt.zeit))) : `<p class="pn-hinweis">${t("ag.keinProjekt")}</p>`}
+      ${zwischenstand || kern.zwischenstand ? `<div class="ablage-gruppe">${t("ag.zwischenstand")}</div>${zwischenstand ? zeile("▭", zwischenstand.name, t("ag.gespeichert", uhr(zwischenstand.zeit)))
+        : `<p class="pn-hinweis">${t("ag.zwischenstandNr", String(kern.zwischenstand).padStart(2, "0"))}</p>`}` : ""}
+      <div class="ablage-gruppe">${t("ag.exporte")}</div>${exporte.length ? exporte.map((x) => zeile("↓", x.name, uhr(x.zeit))).join("") : `<p class="pn-hinweis">${t("ag.keineExporte")}</p>`}
+      <div class="ablage-knoepfe"><label class="ablage-oeffnen" tabindex="0" role="button" title="${esc(t("pj.oeffnenTitel"))}">${t("pj.oeffnen")} …<input type="file" accept=".json,.bauablauf.json,application/json" hidden></label>
+      <button class="primaer ablage-speichern" title="${esc(t("pj.speichernTitel"))}">${t("pj.speichern")}</button></div>
+      <p class="pn-hinweis">${t("ag.hinweis")}</p>`;
+    const datei = wurzel.querySelector("input");
+    wurzel.querySelector(".ablage-oeffnen").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); datei.click(); } };
+    datei.onchange = async () => { const f = datei.files[0]; if (f) await projektDateiOeffnen(kern, f); datei.value = ""; };
+    wurzel.querySelector(".ablage-speichern").onclick = () => kern.projektSpeichern();
+  };
+  kern.on("projekt", (e) => { if (e.art === "geoeffnet") { zwischenstand = null; zeichnen(); } });
+  kern.on("datei", (d) => {
+    if (d.art !== "geoeffnet" && istZwischenstand(d.name)) zwischenstand = { name: d.name, zeit: new Date() };
+    else if (d.art === "geoeffnet" || /\.bauablauf\.json$/i.test(d.name)) projekt = { name: d.name, art: d.art === "geoeffnet" ? "geoeffnet" : "gespeichert", zeit: new Date() };
+    else { exporte.unshift({ name: d.name, zeit: new Date() }); exporte.splice(8); }
+    zeichnen();
+  });
+  zeichnen();
 }
 
 /** Crews per trade, grouped like the trade groups. */
@@ -172,7 +324,7 @@ export function montiereSzenarien(wurzel, kern) {
   const t = kern.t;
   wurzel.classList.add("pn-szenarien");
   let varianten = null;
-  const FARBEN = ["--accent", "--s2", "--s3", "--s4", "--s5", "--s6"];
+  const FARBEN = ["--akzent-daten", "--s2", "--s3", "--s4", "--s5", "--s6"];
   const zeichnen = () => {
     const p = kern.plan;
     if (!p) return;
@@ -213,7 +365,7 @@ export function montiereSzenarien(wurzel, kern) {
     const opt = (r) => Object.entries(r.optionen).map(([g, id]) => `${kern.analyse.gebaeude.length > 1 ? g + " " : ""}${id === "q" ? t("ab.viertel") : t("ab.anzahl", +id)}`).join(" · ");
     return `<p class="pn-hinweis">${t("sz.ergebnis", varianten.length)}</p><table class="pn-tabelle"><thead><tr><th></th><th>${t("sz.ba")}</th><th class="n">${t("sz.kolJe")}</th>
       <th class="n">${t("sz.wo")}</th><th class="n">${t("sz.spitze")}</th><th class="n" title="${esc(t("sz.streuungTitel"))}">${t("sz.streuung")}</th><th></th></tr></thead><tbody>${zeigen.map((r) =>
-      `<tr class="${r.vorschlag ? "pn-vorschlag" : ""}"><td>${r.vorschlag ? "★" : ""}</td><td>${esc(opt(r))}</td><td class="n">${r.kolonnen}</td><td class="n">${r.wochen}</td><td class="n">${r.spitze}</td>
+      `<tr class="${r.vorschlag ? "pn-vorschlag" : ""}"><td>${r.vorschlag ? symbol("empfohlen") : ""}</td><td>${esc(opt(r))}</td><td class="n">${r.kolonnen}</td><td class="n">${r.wochen}</td><td class="n">${r.spitze}</td>
       <td class="n">${r.gleichmass.toLocaleString(kern.locale())}</td><td><button class="pn-uebernehmen" data-i="${varianten.indexOf(r)}">${t("sz.uebernehmen")}</button></td></tr>`).join("")}</tbody></table>`;
   }
   function kurve(vergleich) {
@@ -223,14 +375,14 @@ export function montiereSzenarien(wurzel, kern) {
     const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const max = Math.max(1, ...vergleich.map((s) => s.kosten || 0)), n = Math.max(2, ...vergleich.map((s) => s.kurve.length));
     if (max <= 1) return;
-    g.font = "10px system-ui, sans-serif"; g.fillStyle = css("--fg-3"); g.fillText(t("sz.kurve"), 4, 10);
+    g.font = `10px ${css("--font-ui")}`; g.fillStyle = css("--ink-faint"); g.fillText(t("sz.kurve"), 4, 10);
     vergleich.forEach((s, i) => {
       g.strokeStyle = css(FARBEN[i % FARBEN.length]); g.lineWidth = s.aktuell ? 2.5 : 1.5; g.beginPath();
       s.kurve.forEach((w, j) => { const x = 4 + j / (n - 1) * (B - 8), y = H - 4 - w.kum / max * (H - 20); j ? g.lineTo(x, y) : g.moveTo(x, y); });
       g.stroke();
     });
   }
-  kern.on("plan", zeichnen); kern.on("szenarien", zeichnen); zeichnen();
+  kern.on("plan", zeichnen); kern.on("szenarien", zeichnen); kern.on("thema", zeichnen); zeichnen();
 }
 
 /** Films: in the browser (via the 3D view) or as a Blender render job. */
@@ -287,17 +439,17 @@ export function montiereGewerkeZeitleiste(wurzel, kern) {
     c.width = breite * dpr; c.height = hoehe * dpr; c.style.width = breite + "px"; c.style.height = hoehe + "px";
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, breite, hoehe);
     const x = (d) => LINKS + d / p.arbeitstage * (breite - LINKS - 10);
-    g.font = "11px system-ui, sans-serif";
+    g.font = `11px ${css("--font-ui")}`;
     const proWoche = (breite - LINKS - 10) / p.arbeitstage * 5;  // pixels per week: a label every ≥ 46 px
     for (let w = 0; w <= p.arbeitstage; w += 5 * Math.max(1, Math.ceil(46 / proWoche))) {
-      g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(x(w), OBEN - 6); g.lineTo(x(w), hoehe); g.stroke();
-      g.fillStyle = css("--fg-3"); g.fillText(kern.datumBei(w, { day: "2-digit", month: "2-digit" }), x(w) + 2, 12);
+      g.strokeStyle = css("--line-soft"); g.beginPath(); g.moveTo(x(w), OBEN - 6); g.lineTo(x(w), hoehe); g.stroke();
+      g.fillStyle = css("--ink-faint"); g.fillText(kern.datumBei(w, { day: "2-digit", month: "2-digit" }), x(w) + 2, 12);
     }
     gewerke.forEach((n, i) => {
       const y = OBEN + i * ZEILE;
-      g.fillStyle = css("--fg-2"); g.fillText(n, 6, y + 12);
+      g.fillStyle = css("--ink-muted"); g.fillText(n, 6, y + 12);
       for (const v of p.vorgaenge) if (v.gewerk === n) {
-        g.fillStyle = css(ABS[(parseInt(v.abschnitt.split(" BA").pop(), 10) - 1) % 6]);
+        g.fillStyle = css(ABS[(parseInt(v.abschnitt.split(" BA").pop(), 10) - 1) % 6] ?? "--ohne-abschnitt");
         g.fillRect(x(v.tagAnfang), y + 3, Math.max(2, x(v.tagEnde + 1) - x(v.tagAnfang) - 1), ZEILE - 6);
       }
     });
@@ -313,7 +465,7 @@ export function montiereGewerkeZeitleiste(wurzel, kern) {
     const r = c.getBoundingClientRect(), p = kern.plan;
     kern.setzeZeit((ev.clientX - r.left - LINKS) / (breite - LINKS - 10) * p.arbeitstage);
   };
-  kern.on("plan", zeichnen); kern.on("zeit", cursor);
+  kern.on("plan", zeichnen); kern.on("zeit", cursor); kern.on("thema", zeichnen);
   new ResizeObserver(zeichnen).observe(wurzel);
 }
 
@@ -324,39 +476,31 @@ function hinweis(text, fehler = false) {
   el.textContent = text; el.classList.toggle("pn-fehler", fehler); el.hidden = false;
   clearTimeout(hinweis.zeit); hinweis.zeit = setTimeout(() => { el.hidden = true; }, fehler ? 10000 : 5000);
 }
-let strgS = false;
 
-/** Project file menu: save the whole working state as *.bauablauf.json, open one (Ctrl+S saves). */
-export function montiereProjekt(wurzel, kern, { klasse = "link" } = {}) {
+/** Project file entries of the ☰ menu: open a *.bauablauf.json, save the whole working state under a
+ *  name of one's own. Saving under the usual name is a button of the top bar (and Ctrl+S, layouts.js). */
+export function montiereProjekt(wurzel, kern) {
   const t = kern.t;
   wurzel.classList.add("pn-projekt");
-  wurzel.innerHTML = `<button class="${klasse} pn-speichern" title="${esc(t("pj.speichernTitel"))}">${t("pj.speichern")}</button>
-    <label class="${klasse} pn-oeffnen" title="${esc(t("pj.oeffnenTitel"))}" tabindex="0">${t("pj.oeffnen")}<input type="file" accept=".json,.bauablauf.json,application/json" hidden></label>`;
-  wurzel.querySelector(".pn-speichern").onclick = () => kern.projektSpeichern();
+  wurzel.innerHTML = `<label class="pn-oeffnen" role="menuitem" title="${esc(t("pj.oeffnenTitel"))}" tabindex="0">${t("pj.oeffnen")} …<input type="file" accept=".json,.bauablauf.json,application/json" hidden></label>
+    <button class="pn-speichern-unter" role="menuitem" title="${esc(t("pj.speichernUnterTitel"))}">${t("pj.speichernUnter")}</button>
+    <button class="pn-zwischenstand" role="menuitem" title="${esc(t("pj.zwischenstandTitel"))}">${t("pj.zwischenstand")}</button>`;
+  wurzel.querySelector(".pn-zwischenstand").onclick = () => kern.zwischenstandSpeichern();
+  wurzel.querySelector(".pn-speichern-unter").onclick = () => {
+    const name = prompt(t("pj.speichernUnterFrage"), kern.dateiname);
+    if (name && name.trim()) kern.projektSpeichern(name.trim().replace(/\.bauablauf\.json$|\.json$/i, ""));
+  };
   const datei = wurzel.querySelector("input");
   wurzel.querySelector(".pn-oeffnen").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); datei.click(); } };
-  datei.onchange = async () => {
-    const f = datei.files[0];
-    if (!f) return;
-    try {
-      const text = await f.text();
-      let r = kern.projektOeffnen(text);
-      if (!r.geoeffnet && r.abweichungen?.length && !r.fehler) {
-        if (!confirm(`${t("pj.anderesModell")}\n\n• ${r.abweichungen.join("\n• ")}\n\n${t("pj.trotzdem")}`)) { datei.value = ""; return; }
-        r = kern.projektOeffnen(text, { trotzdem: true });
-      }
-      if (r.geoeffnet) hinweis(t("pj.geoeffnet", f.name, r.szenarien));
-      else hinweis(r.fehler || t("pj.nichtGeoeffnet"), true);
-    } catch (err) { hinweis(err.message, true); }
-    datei.value = "";
-  };
-  if (!strgS) {  // once per page, whichever layout mounts the menu
-    strgS = true;
-    addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); kern.projektSpeichern(); }
-    });
-    kern.on("projekt", (e) => { if (e.art === "gespeichert") hinweis(t("pj.gespeichert", `${kern.dateiname}.bauablauf.json`)); });
-  }
+  datei.onchange = async () => { const f = datei.files[0]; if (f) await projektDateiOeffnen(kern, f); datei.value = ""; };
+}
+
+/** The message "saved: <file>" after every save; once per page, with the core itself (bausteine.js). */
+export function montiereProjektMeldungen(kern) {
+  kern.on("projekt", (e) => {
+    if (e.art === "gespeichert") hinweis(kern.t("pj.gespeichert", e.datei));
+    else if (e.art === "zwischenstand") hinweis(kern.t("pj.zwischenstandGespeichert", e.datei));
+  });
 }
 
 /** Language switch DE | EN. */

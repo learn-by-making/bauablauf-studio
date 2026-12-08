@@ -13,7 +13,7 @@ the counts against ``spezifikation`` (rooms, windows or façade elements and doo
 columns, acoustic panels; what ``spezifikation.sollzahlen()`` lists where it exists);
 elements without Bauteilschlüssel, storey or base quantities; with
 cost schedules the quantity per position, positions without elements, elements in no
-position; the DIN 276 cost group ``bauablauf/analyse.py`` proposes against the one the
+position; the DIN 276 cost group ``bauablauf/einordnung.py`` proposes against the one the
 element carries (IfcClassificationReference of a "DIN 276" classification); the ten
 largest box overlaps between solid elements of the same trade; for those projects the quantity
 per Bauteilschlüssel (one LV position each: count, quantity, unit, cost group, how it is
@@ -41,21 +41,10 @@ import numpy as np  # noqa: E402
 
 from bauablauf.analyse import analysieren  # noqa: E402
 from bauablauf.modell import PSET_BAUTEIL, PSET_ZUORDNUNG  # noqa: E402
+from bauablauf.zugehoerigkeit import Zugehoerigkeit  # noqa: E402
 
 TOLERANZ = 0.01  # m: boxes must overlap by more than this along every axis
 OHNE = "–"
-
-
-def _storey(e):
-    """The storey an element is in, also for parts of an assembly (stair, curtain wall)."""
-    while e is not None:
-        c = ifcopenshell.util.element.get_container(e)
-        if c is not None:
-            while c is not None and not c.is_a("IfcBuildingStorey"):
-                c = ifcopenshell.util.element.get_aggregate(c)
-            return c
-        e = ifcopenshell.util.element.get_aggregate(e)
-    return None
 
 
 def _typ(e) -> str | None:
@@ -215,7 +204,7 @@ def _soll_ziegelhof(S) -> Counter:
     return soll
 
 
-def _spezifikation(f, elemente, S) -> list[tuple]:
+def _spezifikation(f, elemente, S, zug) -> list[tuple]:
     """(what, target, actual, difference) per count the specification gives."""
     soll = Counter(S.sollzahlen()) if hasattr(S, "sollzahlen") else _soll_ziegelhof(S)
     wort = getattr(S, "FENSTER_WORT", "Fenster")  # windows, or façade elements (curtain wall)
@@ -224,7 +213,7 @@ def _spezifikation(f, elemente, S) -> list[tuple]:
         ist["Unterzüge"] = len(f.by_type("IfcBeam"))
     for e in elemente:
         t = _typ(e)
-        if ifcopenshell.util.element.get_aggregate(e) is not None:
+        if zug.ganzes_von(e) is not None:
             pass  # a part (sash or door of a curtain wall element) counts with its whole
         elif e.is_a("IfcWindow") or e.is_a("IfcCurtainWall"):
             ist[f"{wort} {t}"] += 1
@@ -248,26 +237,26 @@ def pruefen(pfad: Path, csv: Path | None = None, paket: str | None = None) -> li
     elemente = [e for e in f.by_type("IfcElement") if not e.is_a("IfcFeatureElement")]
     projekt = f.by_type("IfcProject")[0].Name or pfad.stem
     S = spezifikation_von(projekt, paket)
-    storeys = sorted(f.by_type("IfcBuildingStorey"), key=lambda s: s.Elevation or 0.0)
-    namen = {s.id(): (s.Name or "?") for s in storeys}
-    spalten = [namen[s.id()] for s in storeys]
-    geschoss = {e.id(): _storey(e) for e in elemente}
+    zug = Zugehoerigkeit(f)
+    geschoss = {e.id(): zug.geschoss_von(e) for e in elemente}  # without one in the model: by height
+    storeys = zug.geschosse() + sorted({id(g): g for g in geschoss.values() if g.storey is None}.values(),
+                                       key=lambda g: g.gebaeude)
+    spalten = [zug.kennung(g) for g in storeys]
     befunde = 0
     out = [f"# Prüfbericht {projekt}", "",
            f"`{pfad.name}`, {f.schema}: {len(elemente)} Bauteile, {len(f.by_type('IfcSpace'))} Räume, "
-           f"{len(storeys)} Geschosse.", ""]
+           f"{len(zug.geschosse())} Geschosse.", ""]
 
     # 1. per class and per Bauteilschlüssel, per storey
     tab = defaultdict(Counter)
     schl = defaultdict(Counter)
     for e in elemente:
-        s = geschoss[e.id()]
-        g = namen[s.id()] if s else OHNE
+        g = zug.kennung(geschoss[e.id()])
         tab[e.is_a()][g] += 1
         k = ifcopenshell.util.element.get_pset(e, PSET_BAUTEIL, "Bauteilschluessel")
         if k:
             schl[g][k] += 1
-    kopf = spalten + ([OHNE] if any(OHNE in c for c in tab.values()) else [])
+    kopf = spalten
     out += ["## Bauteile je Klasse und Geschoss",
             "| Klasse | " + " | ".join(kopf) + " | Summe |", "|---|" + "---:|" * (len(kopf) + 1)]
     for cls in sorted(tab):
@@ -280,7 +269,7 @@ def pruefen(pfad: Path, csv: Path | None = None, paket: str | None = None) -> li
 
     # 2. against the specification
     if S is not None:
-        zeilen = _spezifikation(f, elemente, S)
+        zeilen = _spezifikation(f, elemente, S, zug)
         out += [f"## {S.NAME.split()[-1]}: Anzahlen gegen die Spezifikation", "| | Soll | Ist | Differenz |",
                 "|---|---:|---:|---:|"]
         out += [f"| {k} | {s} | {i} | {d:+d} |" for k, s, i, d in zeilen]
@@ -299,7 +288,7 @@ def pruefen(pfad: Path, csv: Path | None = None, paket: str | None = None) -> li
                    for v in vorlagen if v for q in v.HasPropertyTemplates)
 
     ohne_schl = [e for e in elemente if not ifcopenshell.util.element.get_pset(e, PSET_BAUTEIL, "Bauteilschluessel")]
-    ohne_gesch = [e for e in elemente if geschoss[e.id()] is None]
+    ohne_gesch = [e for e in elemente if geschoss[e.id()].quelle != "ifc"]  # the model places it in none
     ohne_qto, keine_vorlage = [], Counter()
     for e in elemente:
         if not hat_qto_vorlage(e.is_a()):

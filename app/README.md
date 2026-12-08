@@ -1,10 +1,17 @@
-# Bauablauf-Studio: architecture and custom layouts
+# Bauablauf-Studio: architecture
 
 Bauablauf-Studio is built in three layers. Every function of the app sits in the core,
-so a layout is only a navigation layer: a description (areas → building blocks) plus CSS.
-Layouts are documented in German in [`LAYOUTS.md`](LAYOUTS.md).
+so the layout is only a navigation layer: a description (areas → building blocks) plus CSS.
+There is one layout, Standard, after the LV-Studio design system, and a presentation mode; both
+are documented in German in [`LAYOUTS.md`](LAYOUTS.md).
 
 ```
+gewerke.js       the work steps and trades: name, group, predecessors, trade colour, output rates of the
+                 17 trades. Generated from bauablauf/gewerke.py by scripts/gewerke_js.py, never edited by hand
+taktmatrix.js    the takt plan without a DOM: takt areas in the line-of-balance chart's order, per area and
+                 week the tasks at work with their share of the week
+gewerkfarben.js  the one place for the colour of a work step: the project's own colour, else the one of
+                 gewerke.js, else a fallback colour no other trade of the plan has (plan.farben)
 engine.js        scheduling: model analysis → work packages (by trade, or with the analysis' catalogue by work
                  step × Vergabeeinheit or by cost group), or an own schedule's tasks (the model's IfcWorkSchedule)
                  → critical path (EA/AA/EE/AE, lag in
@@ -17,10 +24,17 @@ tabelle.js       the table like a spreadsheet: column definitions, column sets, 
                  numbers and dates as typed
 kosten.js        costs (5D): cost lines, price sources, planned/earned value, actual costs,
                  cash flow per week, progress report, the export tables (bauablauf-kosten/1)
+formate/         the files the app reads and writes, one module per format: text in, clean data
+                 out, no core and no plan (see "Files Bauablauf-Studio reads and writes")
+  lvstudio.js    LV-Studio's lvstudio-lv/1 and lvstudio-fruehester-beginn/1
+  ist-csv.js     actuals from a list (CSV, pasted from Excel)
+  preise-csv.js  the price table (CSV), written and read back
+  istkosten-csv.js  actual costs (CSV, pasted from Excel)
+planweg.js       the one way from a project to the plan; the project file (read and written)
 kern.js          the core: scenario state, commands, undo/redo, actuals, baselines, own columns,
                  cells and paste, costs, rules, selection, cut-off date, scenarios and their
                  variation, output rates, calendar, project file, language — no user interface
-komponenten/     the parts a layout places. Each is montiere…(element, kern) and talks only to the core
+komponenten/     the parts the layout places. Each is montiere…(element, kern) and talks only to the core
   ansicht3d.js   3D: views (whole, cutaway, storey plans, collage), colours, growing walls,
                  drawing cut lines, picking, films (browser + Blender render job)
   terminplan.js  schedule like MS Project: outline table with the core's columns (dialog, sets,
@@ -28,39 +42,55 @@ komponenten/     the parts a layout places. Each is montiere…(element, kern) a
                  baseline, status date, Soll/Ist bars; actuals import with preview; XML
   kostenansicht.js  costs: key figures, S-curve, eight tables as CSV, price table, LV-Studio
                  prices, actual costs
-  takt.js        rules table, line-of-balance chart, crew load, conflict list
+  takt.js        rules table, takt plan (box matrix, the default) and line-of-balance chart in one window
+                 with a switch, crew load, conflict list
   druck.js       print / PDF: SVG pages A4–A1 landscape (registers kern.dienste.druck)
   mengen.js      quantity takeoff: by LV position (IFC cost schedule), trade, cost group,
                  storey, section or IFC class; built-to-date at the cut-off date; CSV export
-  panels.js      key figures, construction sections (with the Gliederung and the model check), crews, output rates, working calendar,
-                 scenarios, films, trade timeline, project file menu, language switch
-layout-beschreibungen.js  frames, the built-in layouts as bauablauf-layout/1 data, pages, building
-                 blocks; zusammensetzen() fills in what a layout misses
-bausteine.js     the building blocks a layout places (components, toolbar groups, small parts)
-gestalter.js     the layout designer: a side panel with a live preview
-tipps.js         the tip catalogue per step and building block, coverage, first-visit rules (no DOM)
-hilfen.js        tips on screen, the guide (Anleitung), the settings dialog (Einstellungen)
-layouts.js       the builder, own layouts (browser, *.bauablauf-layout.json), the layout chooser
-studio.html      page template: style tokens per layout and light/dark, component styles,
-                 third-party notice
+  panels.js      key figures, construction sections (with the Gliederung), model check, properties
+                 of the selection, model outline, files (Ablage), crews, output rates, working
+                 calendar, scenarios, films, trade timeline, project file entries, language switch
+layout-beschreibungen.js  the frames (Standard, presentation), the layout Standard and the
+                 presentation mode as data, stations, building blocks, functions;
+                 zusammensetzen() fills in what a description misses
+bausteine.js     the building blocks the layout places (components, toolbar groups, small parts:
+                 menu, undo/redo, save, light/dark, full screen, bar symbols, settings with skin, own logo and
+                 trade colours); the skin is read and set here (skinLesen, skinSetzen)
+symbole.js       own line symbols (16 px, currentColor, inline SVG) and the logo
+tipps.js         the tip catalogue per station and building block, coverage, first-visit rules (no DOM)
+hilfen.js        tips on screen, the guide (Anleitung, with tips on/off), the stored own logo
+fugen.js         movable gaps between windows: a gap sets a CSS variable, the browser keeps it
+layouts.js       the builder: stations, windows of the bars, full screen of the main window,
+                 Standard ↔ presentation mode, the keyboard shortcuts (Ctrl+Z/Y/S) in one place
+studio.html      page template: the design tokens (names as in LV-Studio's tokens.json, light and
+                 dark), component styles, the skins, third-party notice
 vendor/three/    three.js r170 (MIT) with OrbitControls, inlined into the built page
+vendor/inter/    the font Inter 4.1 (SIL OFL 1.1, InterVariable.woff2), inlined into the built page
+vendor/plex/     IBM Plex Sans Condensed and Mono (SIL OFL 1.1, Latin-1 woff2) for the skin Architekt, inlined
 ```
 
 `scripts/app_bauen.py` bundles everything into one HTML file per model. Each module becomes a
-namespace object, and the model analysis is inlined. three.js goes into the page's import map
-as `data:` URLs, so the file works offline: there is no `http` script or import in it.
+namespace object, and the model analysis is inlined. Its module list is kept by hand, in
+dependency order; the build stops when a module imports a local file that is not in the list or
+comes later in it (`python tests/test_app_bauen.py` checks this without Blender). three.js goes into the page's import map
+as `data:` URLs, and the fonts Inter and IBM Plex as `@font-face` rules with `data:` URLs, so the file works
+offline: there is no `http` script, import or font in it.
 
 Tests (Node, no browser): `node --test tests/*.test.mjs` — calendar and holidays, output rates,
 the project file round trip and migration, undo, English messages, actuals and status date in
 the critical path, variances, baselines, TSV paste, actuals import (CSV, MSPDI), costs (and
 `scripts/tabellen.py` writing byte-identical CSV), rules with calendar days, conflicts, crew
 load, variation, print pages, the exchange with LV-Studio (`tests/lvstudio.test.mjs`), and the
-layout descriptions: every layout reaches every function (`tests/layouts.test.mjs`), and every
-step and building block has a tip in German and English (`tests/tipps.test.mjs`).
+layout description: Standard reaches every function, the presentation mode everything the old
+presentation had (`tests/layouts.test.mjs`), and every station and building block has a tip in
+German and English (`tests/tipps.test.mjs`); the skins stay CSS that changes only how
+things look (`tests/skins.test.mjs`).
 
 Browser check of the built app (Chrome via playwright-core, `scripts/browser_pruefen.mjs`, also
-in `scripts/alles.ps1`): every layout light and dark, every page, the designer, palettes, tips,
-console errors. Screenshots for a before/after comparison: `scripts/browser_bilder.mjs`.
+in `scripts/alles.ps1`): every station, the top bar and its shortcuts (undo on every station),
+the windows of both bars, window heads, the presentation mode, the embedded font, tips, console
+errors, the skin switch, and in all four skins every station and the same DOM. Screenshots of every
+station light and dark: `scripts/browser_bilder.mjs`.
 
 ## The core (`kern.js`)
 
@@ -112,7 +142,9 @@ applies) with `nichtVorLv` (LV-Studio's entry when its date applies) and
 | `ansichten` | the 3D view's list of views is ready |
 | `ansicht` | the 3D view changed (`"gesamt"`, `"collage"` …) |
 | `projekt` | a project file was saved or opened (`{ art: "gespeichert" \| "geoeffnet" }`) |
-| `sprache` | the language changed (the layouts rebuild the page) |
+| `sprache` | the language changed (the page is built again) |
+| `thema` | light or dark or the skin changed (or a font is ready): components redraw their canvases |
+| `datei` | a file was downloaded or a project file opened (`{ name, art }`), for the Ablage |
 | `tabelle` | the table's columns, widths or column sets changed |
 | `farbe` | the 3D view's colour mode changed (`"sollist"` shows the feedback bar) |
 
@@ -124,7 +156,7 @@ automatically and reported through `fehler`.
 - **Construction sections:**
   `setzeAbschnittOption(gebäude, id)`, `setzeSchnitte(gebäude, haupt, quer)`,
   `setzeRaster(gebäude, {x, y})`, `rasterVon(gebäude)`.
-- **Slabs by section** (T6): in the sketch an element cast in place and laid flat — catalogue type `beton.decke`,
+- **Slabs by section**: in the sketch an element cast in place and laid flat — catalogue type `beton.decke`,
   `beton.dach`, `beton.bodenplatte`, `beton.fundament` (`TEILBAR` in `engine.js`), without a catalogue an `IfcSlab` or
   `IfcFooting` of „Rohbau Decken" or „Gründung" — that spans a cut is built section by section: `abschnitteVon(el,
   gebäude, option)` intersects its plan bounding box with the cells of its building's sections (the cells of
@@ -158,7 +190,7 @@ automatically and reported through `fehler`.
   (`zustand.ablage`) and brings back those of the new one; the first time in a session it warns (event `hinweis`).
   `unsicher()`: elements whose catalogue type (else trade) the analysis is unsure of, grouped by type, for the model
   check.
-- **Source of the tasks** (T3): `kern.quelle` (`"skizze"` · `"eigen"`), `terminplaeneImModell()` → `[{ name,
+- **Source of the tasks**: `kern.quelle` (`"skizze"` · `"eigen"`), `terminplaeneImModell()` → `[{ name,
   vorgaenge, elemente }]` (the model's work schedules as the analysis read them, `analyse.terminplaene`; empty without
   one), `terminplanAusModell(i = 0)` (copies schedule i into `zustand.eigen`, sets the start of works to its start,
   takes its work calendar when it works Monday–Friday: no public holidays, its exception times as closures, and
@@ -170,6 +202,13 @@ automatically and reported through `fehler`.
   costs and MS Project work as with the sketch; no Zusatzvorgänge, and the rules, output rates, crews, Gliederung and
   line-of-balance say they belong to the sketch. Elements in no task: `plan.ohneVorgang` (ids), not planned. A switch
   sets the facts aside as a Gliederung switch does (`zustand.ablage.eigen`), undoable.
+- **Trade colours** (the one place for "colour of this step"): `farbeVon(name)` (also a name with the suffix
+  „(…)“ of a Vergabeeinheit; a name the plan does not have: a work step's standard colour, its own colour, else the
+  neutral grey `OHNE_FARBE`), `gewerkfarben()` → `[{ name, farbe, standard, eigen }]` (every trade of the plan; `farbe`
+  applies, `standard` is what a reset gives now), `eigeneGewerkfarben` (how many are stored, shown or not),
+  `setzeGewerkfarbe(name, "#rrggbb" | null)` (`null` or the standard colour = back to it), `gewerkfarbenZuruecksetzen()`;
+  each change one undo step. Kept in `zustand.gewerkfarben` (an optional field: a file without it opens as before),
+  saved in the project file, kept when a scenario is loaded (a fact).
 - **Output rates** (per crew and working day): `setzeLeistung(gewerk, einheit, wert)` (`null` =
   default), `leistungZuruecksetzen(gewerk?)`, `leistungVon(gewerk, einheit)` →
   `{ wert, vorgabe, geaendert }`, `einheitenVon(gewerk)`.
@@ -249,10 +288,13 @@ automatically and reported through `fehler`.
   `importMsProject(xml)` (also actuals and the status date; a file without actuals keeps ours),
   `exportPlanJson()` (the plan with `kosten`).
 - **Project file:** `exportProjekt()` (text), `projektSpeichern()` (download, also Ctrl+S),
-  `projektOeffnen(text, { trotzdem })`. Opening is undoable (saved scenarios included). A file
-  for another model returns `{ geoeffnet: false, abweichungen }` until `trotzdem: true`.
+  `projektOeffnen(text, { trotzdem, datei })`. Opening is undoable (saved scenarios included). A file
+  for another model returns `{ geoeffnet: false, abweichungen }` until `trotzdem: true`. `datei` (the
+  opened file's name) sets `arbeitsdatei`, the name the next save uses, without „Stand NN date“.
+  `zwischenstandSpeichern(datum?)` (☰, Ctrl+Shift+S) downloads a numbered copy
+  (`app/zwischenstand.js`); `zwischenstand` is the last number given; counting up is no undo step.
 - **Language:** `setzeSprache("de"|"en")`.
-- **For layouts:** `gewerkeBei(tag)` (trades at work), `schrittKennzahlen()` (one figure per step).
+- **For the layout:** `gewerkeBei(tag)` (trades at work), `schrittKennzahlen()` (one figure per station, none for Filme).
 - **Helpers:** `erbrachtBis(tag)`, `datumBei(tag)`, `vorgangVonElement(id)`, `vorgaengeVonElement(id)`,
   `istVonElement(id, abschnitt?)`, `herunterladen(name, inhalt)`.
 
@@ -265,17 +307,33 @@ Panels use these without knowing which component provides them:
 - `kern.dienste.ansichten`: the list of views.
 - `kern.dienste.ansicht3d`: `setzeAnsicht(id)`, `setzeFarbe(f)`, `ansicht`, `farbe`, from the 3D view.
 - `kern.dienste.druck`: `oeffnen()` (print dialog), `drucken(opt)`, `seiten(opt)`, from `druck.js`.
+- `kern.dienste.fenster`: `oeffnen(id)`, `schliessen(id)`, `offen(id)`, the windows of the bars (`layouts.js`), e.g. `oeffnen("hinweise")`.
 
 In the browser console the core is available as `window.bauablauf`, for example
 `bauablauf.setzeKolonnen("Trockenbau", 3)`.
 
-## Layouts
+## The layout
 
-Stapel, Reiter, 4D-Planungstisch, 4D-Präsentation, the test layout *Schlicht* and your own layouts
-(made in the designer or read from a `*.bauablauf-layout.json`) are built from data in the format
-`bauablauf-layout/1`; all of them reach every function. See
-[`LAYOUTS.md`](LAYOUTS.md) (German): the layouts, building blocks, pages, the description format,
-deep links (`#layout=…&thema=…&schritt=…&t=…&sprache=…&farbe=…`) and how to add your own.
+One layout, Standard, built from data (a frame and its allocation of building blocks) and a
+presentation mode built the same way; Standard reaches every function. See
+[`LAYOUTS.md`](LAYOUTS.md) (German): the frame, building blocks, stations, windows and tokens.
+Deep links: `#thema=hell|dunkel&schritt=<station>&t=<0…1>&sprache=en`. An old `#layout=…` or a
+layout remembered in the browser does no harm: the app opens in Standard.
+
+## The plan path (`planweg.js`)
+
+One way from a project to the plan, for the core and for `app/cli.mjs` alike:
+
+| Function | |
+|---|---|
+| `planweg(analyse, zustand)` | the plan of a state in any version: cleaned and migrated, planned (`engine.planen`), the chosen baseline and the variances (`basis`, `basisStart`, `basisEnde`, `abw` per task; `basisplan`, `basisEnde`, `abwEnde`, `verspaetet`, `verschoben` on the plan), and `farben`: the colour of every trade of the plan (`gewerkfarben.js`) |
+| `gewerkListeVon(analyse, zustand, plan)` | the trades the crews are set for, in plan order (`kern.gewerkListe()`) |
+| `planJson(analyse, zustand, { zeit })` | `bauablauf-plan/1` as text, with `kosten` (`bauablauf-kosten/1`; `zeit` = cut-off in working days without a status date, default: the end) |
+| `projektLesen(analyse, text, modell)` | a project file `/1`–`/3` → `{ zustand, szenarien, tabelle, ansicht, zwischenstand, abweichungen, daten }` (`tabelle` and `ansicht` cleaned, `null` when the file has none; `zwischenstand` 0 when the file has none); throws on another format |
+| `projektSchreiben(daten)` | the project file `/3` as text from `{ modell, zustand, szenarien, tabelle, auswertung, ansicht, zwischenstand }` (`zwischenstand` only when above 0) |
+| `zustandErgaenzen(analyse, alt)` | a state from storage or a file: missing fields from `neuerZustand(analyse)`, unknown ones dropped, `/1` migrated |
+
+`engine.planen` alone plans a cleaned state without the baseline (used by the tests with partial scenarios).
 
 ## The project file (`*.bauablauf.json`)
 
@@ -284,12 +342,12 @@ deep links (`#layout=…&thema=…&schritt=…&t=…&sprache=…&farbe=…`) and
   "modell": { "projekt": "Bürohaus Am Eichenhain (fiktiv)", "ifc": "Buerohaus_Eichenhain.ifc", "elemente": 1424 },
   "zustand": { "start": "2027-03-01", "optionen": {…}, "schnitte": {…}, "querschnitte": {…}, "raster": {…},
                "kolonnen": {…}, "reihenfolge": "geschossweise", "aenderungen": {…}, "basisplan": null,
-               "leistung": { "Trockenbau": { "m²": 60 } },
+               "leistung": { "Trockenbau": { "m²": 60 } }, "gewerkfarben": { "Trockenbau": "#c0392b" },
                "kalender": { "bundesland": "BE", "schliesszeiten": [{ "von": "2027-12-24", "bis": "2028-01-01", "name": "…" }] } },
   "szenarien": [{ "name": "…", "z": {…}, … }],
   "tabelle": { "satz": "sollist", "spalten": ["nr", "ampel", "name", …], "breiten": { "name": 300 }, "saetze": {…} },
   "auswertung": { "format": "bauablauf-kosten/1", … },
-  "ansicht": { "zeit": 0.6 } }
+  "ansicht": { "zeit": 0.6 }, "zwischenstand": 3 }
 ```
 
 New in `/2`, inside `zustand`: `ist` (per task `{ anfang, ende, rest, prozent }`), `istElemente`
@@ -308,7 +366,11 @@ New in `/3`, inside `zustand`: `quelle` (`"skizze"` or `"eigen"`; `"eigen"` with
 gewerk, vor: [{ von, typ, abstand, einheit }], elemente }] }` or `null`); `ablage` also holds `"eigen"` (the facts of
 the own schedule while the sketch is in use, or of the sketch's Gliederung under its name while the own one is).
 `/2` and `/1` files open as the sketch (`quelle: "skizze"`).
-`auswertung` is derived and not read back (for `scripts/tabellen.py`).
+`auswertung` is derived and not read back (for `scripts/tabellen.py`). `zwischenstand` (optional, outside `zustand`, no
+new version): the last number of a Zwischenstand (a numbered copy of this file); written once one was saved, a file
+without it counts from 01.
+`planweg.projektSchreiben` writes the file and `planweg.projektLesen` reads it, for the core and
+for `cli.mjs --projekt=`.
 
 **The model's schedule in the analysis** (`bauablauf-analyse/1`, optional): `terminplaene: [{ name, start, vorgaenge:
 [{ id, nr, name, start, ende, dauer (working days), eltern (summary task id or null), sammel, gewerk (the task's
@@ -324,6 +386,41 @@ assembly, a split assembly → its parts); elements not planned are dropped and 
 `basisplan` becomes `basisplaene[0]` ("Basisplan"), compared. Missing fields are filled with the
 defaults, unknown ones are dropped, so older files open. Loading a remembered scenario keeps the
 facts (actuals, status date, baselines, own columns, prices, actual costs).
+
+## Files Bauablauf-Studio reads and writes
+
+Each exchange format has one module in `app/formate/`. It reads text into clean data (or writes
+it) without the core and without the plan; the core then applies the result as one undo step.
+Which task a row means (task number, name, OZ, Los) is decided in the core, because it needs the
+plan. Rows with an error are skipped and listed with their line in the file, as Excel shows it (empty lines are
+skipped but counted), and a message in the app's language; the other rows are taken over.
+
+**Actuals from a list** (`formate/ist-csv.js`, *Ist-Daten importieren*; CSV with `;` `,` or tab, or
+pasted from Excel or MS Project). With a header (German or English names), the columns are found
+by name: the task (`Nr`/`ID`/`Task ID`, `Name`/`Task Name`, `Schlüssel`/`Key`) or an element
+(`GlobalId`/`GUID`), and at least one value: `Ist-Anfang`/`Actual Start`, `Ist-Ende`/`Actual
+Finish`, `Menge`/`Quantity`, `% abgeschlossen`/`% Complete`, `Restdauer`/`Remaining Duration`; a
+`Menge/%` column is a percentage when the value has a `%`. Without a header: task; actual start;
+actual finish; quantity or %. When a row names its target several ways, the first that the model
+knows counts (element, then number, key, name). A row errs on an unknown target, a date or
+number that cannot be read, no value at all, or an element without a date.
+
+**Price table** (`formate/preise-csv.js`, *Kosten* › *Preistabelle (CSV)* and *Preistabelle lesen
+…*). Written with `;`, UTF-8 with BOM and CRLF for Excel: `Art; Schlüssel; Bezeichnung; Einheit;
+Menge; EP` (English: `Kind; Key; Name; Unit; Quantity; Unit price`), numbers in the app's
+language. `Art` is `position` (key = OZ), `gewerk` or `kg` (key = `name|unit`). Read back with or
+without the header; the price is the last column, an empty price clears it. A row errs on another
+kind, a missing key or a price that is not a number ≥ 0.
+
+**Actual costs** (`formate/istkosten-csv.js`, *Kosten* › *Ist-Kosten (Abschläge, Rechnungen)*): `Datum; Betrag; für;
+Text`, with or without a header (a first cell that is not a date). `für` is a task (`V012`), an
+OZ (`1.01.0010`) or a Los (`Los 1`), or empty. A row errs on a date or amount that cannot be read,
+or a target that is none of these.
+
+**LV-Studio's files** (`formate/lvstudio.js`): `lvstudio-lv/1` and `lvstudio-fruehester-beginn/1`,
+see *Exchange with LV-Studio*. A file with another format, or not JSON, is refused as a whole.
+
+**Project file** (`planweg.js`, `projektLesen` / `projektSchreiben`): see *The project file*.
 
 ## Costs: `bauablauf-kosten/1`
 
@@ -368,6 +465,7 @@ A reader finds the object by its `format`, at the top level or under `kosten` or
 | `lose`, `gewerke`, `kg`, `vergabe` | per Los (`gruppe` = "1 LV 1 Rohbauarbeiten", "—" for lines outside any position), per trade, per cost group, per Vergabeeinheit (added in T2b; `"—"` without a catalogue): `gruppe`, `wert`, `pv`, `ev`, `ac`, `abwTermin`, `abwKosten`, `ohnePreis`; `lose` also `los` and, if LV-Studio's lv.json named one, `auftragnehmer` and `auftragDatum` |
 | `wochen` | the cash flow per week (below) |
 | `leistungsmeldung` | the performance report per LV position (below) |
+| `tabellen` | the columns of the eight CSV tables: per table `datei` and `spalten: [{ schluessel, titel: { de, en }, art }]`, `art` t text, d date, m money, q quantity, p percent, r ratio; `scripts/tabellen.py` reads them and only formats |
 
 `abwTermin` = ev − pv (schedule variance), `abwKosten` = ev − ac (cost variance).
 
@@ -437,7 +535,7 @@ value. Price sources, highest first: LV-Studio's awarded price (`auftragspreis.w
 user's price per position, the user's benchmark per trade + unit, per cost group + unit. Nothing
 bundled. Element properties with a price are not read yet (the analysis does not expose them).
 
-**CSV tables** (`kostenTabellen()`, `kostenCsv(name)`, the same in `scripts/tabellen.py`):
+**CSV tables** (`kostenTabellen()`, `kostenCsv(name)`; `scripts/tabellen.py` writes the same from the columns in `tabellen`):
 `Kostenverfolgung_Positionen`, `_Vorgaenge`, `_Lose`, `_Gewerke`, `_KG`, `_Vergabeeinheiten`, `Mittelabfluss_Wochen`,
 `Leistungsmeldung` (Los, OZ, Kurztext, Einheit, LV-Menge, Soll-Menge bis Stichtag (Basisplan),
 Menge bis Stichtag, %, EP, Betrag bis Stichtag, Preisquelle) — ";" separated, UTF-8 with BOM,
@@ -448,6 +546,8 @@ format; the CSV is for people and Excel.
 
 Only through files with a format name; neither program reads the other's code. LV-Studio's side:
 `lv-studio-v2/docs/bauablauf-4d-anschluss.md` (§ "Soll-Ist und Kosten") and `docs/lv-json.md`.
+Both LV-Studio formats are read by `app/formate/lvstudio.js` (`lvStudioLesen`,
+`fruehesterBeginnLesen`), for the app and for `cli.mjs --fruehester=` alike.
 
 | Direction | Format | Here |
 |---|---|---|
@@ -488,6 +588,9 @@ quantities stay the model's) and `kostengruppe`.
 per task `gewerk`, `name`, `start`, `ende`, `abschnitt`:
 
 - top level `basisplan` (name of the chosen baseline or `null`) and `basisEnde`;
+- top level `farben`: `{ trade: "#rrggbb" }`, the colour that applies to each trade of the plan (the project's
+  own colour, else the trade colour); `scripts/plan_ins_ifc.py` writes an own colour as `LVS_Vorgang.Farbe`, so
+  the film (`--farbe=gewerk`) shows it;
 - per task `basisStart`, `basisEnde` (`YYYY-MM-DD`; `null` without a baseline or for a task that
   did not exist when it was taken), and `basis` (`{ start, ende, dauer }`) as before;
 - per task `nichtVor` (the constraint that applies) and `nichtVorLv` (the LV-Studio entry when
@@ -510,17 +613,39 @@ per task `gewerk`, `name`, `start`, `ende`, `abschnitt`:
 The baseline is the one chosen in the toolbar (*Basisplan*); `app/cli.mjs --projekt=` takes the
 chosen one of the project file.
 
-`node app/cli.mjs analyse.json plan.json --projekt=datei.bauablauf.json` plans from such a file.
+`node app/cli.mjs analyse.json plan.json --projekt=datei.bauablauf.json` plans from such a file
+(`bauablauf-projekt/1`, `/2` or `/3`) and writes the same `bauablauf-plan/1` as *Plan exportieren*,
+`kosten` included (cut-off: the status date, else the end); both go through `app/planweg.js`.
 
 ## Texts and languages
 
 `texte.js` holds every user-facing text as `TEXTE.de` and `TEXTE.en` (strings or functions of
-their values). Components use `kern.t("tp.h.dauer")`, layouts import `t`. Engine errors carry a
+their values). Components use `kern.t("tp.h.dauer")`, the layout imports `t`. Engine errors carry a
 `schluessel` (e.g. `fehler.zyklus`) that the core translates. Names from the model analysis
 (trades, storeys, cost groups) and the CSV export stay German.
 
-## A custom layout
+## Changing the layout
 
-See [`LAYOUTS.md`](LAYOUTS.md), section *Ein eigenes Layout*: a description in
-`layout-beschreibungen.js` or a layout file, or the designer (*Gestalten …* in the layout chooser); the tests tell
-you which function it does not reach yet.
+Where a building block sits is data in `layout-beschreibungen.js` (`STANDARD`); colours, fonts,
+sizes and corners are the tokens at the top of `studio.html`. `tests/layouts.test.mjs` tells you
+which function a change no longer reaches.
+
+## Skins
+
+A skin changes how the app looks: the same parts in the same order, the same frame and axes; only its font may
+change the width of texts and with it what stands next to them. Standard
+(no attribute), `system-os`, `system-ms` and `architekt` as `data-skin` on the root element, each
+light and dark. Chosen under Einstellungen › Darstellung, kept in the browser
+(`bauablauf-studio:skin`), `#skin=architekt` in the link wins. The CSS is the section „skins“ at the
+end of the style in `studio.html`: per skin a token block for the day and one for the night
+(`:root[data-skin="…"]`, `…[data-theme="dunkel"]`), and rules under `:root[data-skin…]` for shapes that
+are not a token (rounded windows, the active station, the rail symbol, the selection bar, mono
+titles). Only token blocks hold colours and fonts, and a token block sets only colours, shadows, fonts
+and corners (`--radius…`, read only by `border-radius`). `tests/skins.test.mjs` lets a shape rule set only
+colours, corners, shadows, outlines, the font family and capitals (an allow-list; it checks itself with a
+list of changes it must catch) and keeps Bauablauf-Studio's own tokens (`--s1`…`--s6`, `--balken`,
+`--ist-*`, `--viewer`, `--status`, `--akzent-daten` …) and the trade colours the same in every skin;
+`--accent` styles only the interface (focus, active markers, buttons), data graphics read `--akzent-daten`
+and `--status`. The browser check compares the computed own tokens, the boxes of the frame, rails, windows
+and rows, and which controls can be reached with Standard. A new skin: a name in `SKINS` and `SKIN_NAMEN`
+(`bausteine.js`), two token blocks, and its shape rules.

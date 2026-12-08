@@ -5,8 +5,10 @@
 //
 //   montiereMengen(element, kern)
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // the CSV keeps German number format (for LV Studio and Excel in German), the screen follows the language
+import { esc } from "../tabelle.js";
+import { symbol } from "../symbole.js";
+
 const zahlDe = (v, n = 2) => (v ?? 0).toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n });
 
 export function montiereMengen(wurzel, kern) {
@@ -17,7 +19,7 @@ export function montiereMengen(wurzel, kern) {
   const hatLv = (A.positionen || []).length > 0;
   wurzel.classList.add("mg");
   wurzel.innerHTML = `
-    <div class="mg-leiste">
+    <div class="mg-leiste" data-kopf>
       <label>${t("tp.gliederung")} <select class="mg-gliederung">
         ${hatLv ? `<option value="lv">${t("mg.g.lv")}</option>` : ""}
         <option value="gewerk">${t("mg.g.gewerk")}</option><option value="kg">${t("mg.g.kg")}</option>
@@ -26,8 +28,8 @@ export function montiereMengen(wurzel, kern) {
       <label><input type="checkbox" class="mg-stand" checked> ${t("mg.stand")}</label>
       <span class="mg-stichtag"></span>
       <span class="mg-trenner"></span>
-      <button class="mg-auf" title="${t("mg.auf")}">⊞</button><button class="mg-zu" title="${t("tp.zuTitel")}">⊟</button>
-      <button class="mg-csv">${t("mg.csv")}</button>
+      <span class="kopf-rechts"><button class="mg-auf" title="${t("mg.auf")}" aria-label="${t("mg.auf")}">${symbol("alleAuf")}</button><button class="mg-zu" title="${t("tp.zuTitel")}" aria-label="${t("tp.zuTitel")}">${symbol("alleZu")}</button>
+      <button class="mg-csv">${t("mg.csv")}</button></span>
     </div>
     <div class="mg-scroll"><table class="mg-tabelle"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>`;
   const $ = (s) => wurzel.querySelector(s);
@@ -91,7 +93,7 @@ export function montiereMengen(wurzel, kern) {
         const gp = g.ep != null ? g.menge * g.ep : null;
         gpSumme += gp || 0; gpErbracht += (gp || 0) * anteil;
         zeilen.push(`<tr class="mg-gruppe${markiert ? " mg-sel" : ""}" data-g="${esc(g.schluessel)}">
-          <td><button class="mg-klapp">${g.elemente.length ? (auf ? "▾" : "▸") : ""}</button>${esc(g.oz)}</td><td>${esc(g.titel)}</td>
+          <td><button class="mg-klapp">${g.elemente.length ? symbol(auf ? "aufgeklappt" : "zugeklappt") : ""}</button>${esc(g.oz)}</td><td>${esc(g.titel)}</td>
           <td class="n">${zahl(g.menge, 3)}</td><td>${esc(g.einheit)}</td><td class="n">${euro(g.ep)}</td><td class="n">${euro(gp)}</td>
           <td class="n">${g.elemente.length || "–"}</td>
           ${stand ? `<td class="n">${zahl(g.menge * anteil, 2)}</td><td class="n">${Math.round(anteil * 100)} %</td>` : ""}
@@ -103,7 +105,7 @@ export function montiereMengen(wurzel, kern) {
           summenErbracht[e.einheit] = (summenErbracht[e.einheit] || 0) + e.menge * anteilErbracht(e.id, erbracht);
         }
         zeilen.push(`<tr class="mg-gruppe${markiert ? " mg-sel" : ""}" data-g="${esc(g.schluessel)}">
-          <td><button class="mg-klapp">${auf ? "▾" : "▸"}</button></td><td>${esc(g.titel)}</td>
+          <td><button class="mg-klapp">${symbol(auf ? "aufgeklappt" : "zugeklappt")}</button></td><td>${esc(g.titel)}</td>
           <td class="n" colspan="2">${mengenText(summen)}</td><td></td><td></td><td class="n">${g.elemente.length}</td>
           ${stand ? `<td class="n">${mengenText(summenErbracht)}</td><td class="n">${Math.round(anteil * 100)} %</td>` : ""}<td></td></tr>`);
       }

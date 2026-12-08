@@ -7,24 +7,27 @@
 //
 //   montiereKosten(element, kern)        (file name kostenansicht.js: the bundler names modules by file name, kosten.js is the core part)
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
+import { fuge } from "../fugen.js";
+import { esc, datumLang } from "../tabelle.js";
+
+// a token's value; a name without a value gets the faint ink (no fixed colour)
+const css = (v) => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue(v).trim() || s.getPropertyValue("--ink-faint").trim(); };
 const TABELLEN = ["positionen", "vorgaenge", "lose", "gewerke", "kg", "vergabe", "wochen", "leistungsmeldung"];
 
 export function montiereKosten(wurzel, kern) {
   const t = kern.t;
   const euro = (x, n = 0) => (x == null ? "–" : `${x.toLocaleString(kern.locale(), { maximumFractionDigits: n, minimumFractionDigits: n })} €`);
   const zahl = (x, n = 2) => (x == null ? "" : x.toLocaleString(kern.locale(), { maximumFractionDigits: n }));
-  const datum = (iso) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString(kern.locale(), { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+  const datum = (iso) => datumLang({ kern }, iso);
   wurzel.classList.add("ko");
   wurzel.innerHTML = `
-    <div class="ko-leiste">
+    <div class="ko-leiste" data-kopf>
       <span class="ko-zahlen"></span>
       <span class="tp-trenner"></span>
-      <label>${t("ko.tabelle")} <select class="ko-wahl">${TABELLEN.map((n) => `<option value="${n}">${t("ko.t." + n)}</option>`).join("")}</select></label>
+      <span class="kopf-rechts"><label>${t("ko.tabelle")} <select class="ko-wahl">${TABELLEN.map((n) => `<option value="${n}">${t("ko.t." + n)}</option>`).join("")}</select></label>
       <button class="ko-csv" title="${t("ko.csvTitel")}">CSV</button>
       <button class="ko-alle" title="${t("ko.alleTitel")}">${t("ko.alle")}</button>
-      <button class="ko-json" title="${t("ko.jsonTitel")}">${t("ko.json")}</button>
+      <button class="ko-json" title="${t("ko.jsonTitel")}">${t("ko.json")}</button></span>
     </div>
     <div class="ko-koerper">
       <div class="ko-haupt">
@@ -58,6 +61,9 @@ export function montiereKosten(wurzel, kern) {
       </aside>
     </div>`;
   const $ = (s) => wurzel.querySelector(s);
+  // movable gaps: curve | table, main part | side column
+  $(".ko-kurve").after(fuge({ achse: "y", variable: "--kosten-kurve", ziel: () => $(".ko-kurve"), min: 80, max: () => $(".ko-haupt").clientHeight * 0.7, name: t("fuge.name") }));
+  $(".ko-seite").before(fuge({ achse: "x", variable: "--kosten-seite", ziel: () => $(".ko-seite"), richtung: -1, min: 220, max: () => $(".ko-koerper").clientWidth * 0.6, name: t("fuge.name") }));
   let wahl = "positionen";
   const meldung = (text, fehler = false) => { const m = $(".ko-meldung"); m.textContent = text; m.classList.toggle("pn-fehler", fehler); };
 
@@ -85,14 +91,14 @@ export function montiereKosten(wurzel, kern) {
     const W = k.wochen, L = 64, R = 12, O = 12, U = 26;
     const max = Math.max(1, ...W.map((w) => Math.max(w.sollBasisKum, w.sollAktuellKum, w.evKum || 0, w.acKum)));
     const x = (i) => L + i / Math.max(1, W.length - 1) * (B - L - R), y = (v) => H - U - v / max * (H - U - O);
-    g.font = "11px system-ui, sans-serif"; g.strokeStyle = css("--line"); g.fillStyle = css("--fg-3");
+    g.font = `11px ${css("--font-ui")}`; g.strokeStyle = css("--line-soft"); g.fillStyle = css("--ink-faint");
     for (let i = 0; i <= 4; i++) {
       const v = max * i / 4; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(B - R, y(v)); g.stroke();
       g.fillText(t("ko.mio", (v / 1e6).toLocaleString(kern.locale(), { maximumFractionDigits: 2 })), 4, y(v) + 4);
     }
     const schritt = Math.max(1, Math.ceil(W.length / 12));
     W.forEach((w, i) => { if (i % schritt === 0) g.fillText(w.kw.slice(5), x(i) - 10, H - 8); });
-    const linien = [["sollBasisKum", "--basis", [5, 4], t("ko.l.basis")], ["sollAktuellKum", "--accent", [], t("ko.l.aktuell")],
+    const linien = [["sollBasisKum", "--basis", [5, 4], t("ko.l.basis")], ["sollAktuellKum", "--akzent-daten", [], t("ko.l.aktuell")],
       ["evKum", "--ist-fertig", [], t("ko.l.ev")], ["acKum", "--ist-spaet", [], t("ko.l.ac")]];
     for (const [f, farbe, strich] of linien) {
       g.strokeStyle = css(farbe); g.lineWidth = 2; g.setLineDash(strich); g.beginPath();
@@ -185,7 +191,7 @@ export function montiereKosten(wurzel, kern) {
   };
   let geplant = false;
   const spaeter = () => { if (geplant) return; geplant = true; requestAnimationFrame(() => { geplant = false; zeichnen(); }); };
-  kern.on("plan", spaeter);
+  kern.on("plan", spaeter); kern.on("thema", spaeter);
   kern.on("zeit", () => { if (!kern.zustand.statusdatum) spaeter(); });
   new ResizeObserver(spaeter).observe($(".ko-kurve"));  // also when a layout shows it for the first time
   wurzel.addEventListener("gezeigt", zeichnen);  // a layout moved it into view

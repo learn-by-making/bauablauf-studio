@@ -29,6 +29,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 
+from ...gewerke import STUFE
 from ...projekt import Vorgang
 from . import spezifikation as S
 
@@ -48,14 +49,17 @@ GRUPPEN = {
 }
 
 TGA_GEWERKE = ("Heizung", "Sanitär", "Lüftung", "Elektro", "Aufzug")
+# A trade that is a work step of bauablauf/gewerke.py takes its group from there. The demo's own trades (named
+# after the Lose of its LV) keep theirs, and so do three steps the demo groups otherwise than the app derives
+# (gewerke.py: Dachabdichtung and Klempner Rohbau, Aufzug Hülle).
 GEWERKGRUPPEN = {
     "Baustelle": "Baustelle", "Gerüst": "Baustelle", "Reinigung": "Baustelle",
-    "Erdarbeiten": "Rohbau", "Betonarbeiten": "Rohbau", "Mauerarbeiten": "Rohbau", "Abdichtung": "Rohbau",
-    "Dachabdichtung": "Hülle", "Klempner": "Hülle", "Fenster": "Hülle", "Sonnenschutz": "Hülle", "WDVS": "Hülle",
-    "Putz": "Innenausbau", "Trockenbau": "Innenausbau", "Estrich": "Innenausbau", "Fliesen": "Innenausbau",
-    "Betonwerkstein": "Innenausbau", "Bodenbelag": "Innenausbau", "Tischler": "Innenausbau",
-    "Metallbau": "Innenausbau", "Maler": "Innenausbau",
-    "Heizung": "TGA", "Sanitär": "TGA", "Lüftung": "TGA", "Elektro": "TGA", "Aufzug": "TGA",
+    "Betonarbeiten": "Rohbau", "Mauerarbeiten": "Rohbau", "Abdichtung": "Rohbau",
+    "Dachabdichtung": "Hülle", "Klempner": "Hülle", "Fenster": "Hülle", "WDVS": "Hülle",
+    "Putz": "Innenausbau", "Tischler": "Innenausbau", "Metallbau": "Innenausbau",
+    "Heizung": "TGA", "Sanitär": "TGA", "Elektro": "TGA", "Aufzug": "TGA",
+    **{g: STUFE[g].gruppe for g in ("Erdarbeiten", "Sonnenschutz", "Trockenbau", "Estrich", "Fliesen", "Betonwerkstein",
+                                    "Bodenbelag", "Maler", "Lüftung")},
 }
 
 # OZ → task that earns the position's value (see the module docstring). The scaffold is billed in three
@@ -78,9 +82,9 @@ GERUEST_NACHLAUF = 5
 # --- Ausbau per storey -----------------------------------------------------------------
 # (code, name, trade, {storey: working days}, Bauteilschlüssel, predecessors on the same storey)
 # "start" = the storey is ready for the fit-out (see _vorgaenge); a code missing on a storey is skipped.
-# Rates (one crew): plaster 35 m²/d, drywall 25 m²/d, screed 90 m²/d, suspended ceilings 30 m²/d,
-# tiles 20 m²/d, paint 50 m²/d (filling of the drywall, two coats), floor coverings 25 m²/d with levelling and
-# skirting, doors 5/d, lights 12/d.
+# The working days below are the demo's own. They were set with the rates of one crew in bauablauf/gewerke.py
+# (`LEISTUNG`: drywall, screed, suspended ceilings, tiles, paint with the filling of the drywall and two coats, floor
+# coverings with levelling and skirting, doors) and of the catalogue (plaster, `katalog.ART["putz.innen"]`), lights 12/d.
 
 
 def _d(ug=None, eg=None, og1=None, og2=None, og3=None) -> dict[str, int]:

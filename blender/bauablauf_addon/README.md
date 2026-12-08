@@ -19,11 +19,11 @@ enabled (it brings IfcOpenShell). Without Bonsai the panel says so and the butto
 
 | Button | What happens |
 |---|---|
-| IFC: *Aus Bonsai* / *Datei wählen* | Work on the project loaded in Bonsai (it must be saved), or on any IFC file. |
+| IFC: *Aus Bonsai* / *Datei wählen* | Work on the project loaded in Bonsai (it must be saved), or on any IFC file. With *Datei wählen* a line says how to view it: open the IFC in Bonsai (File › Open IFC Project). |
 | **Modell analysieren** | `scripts/analyse.py`. The panel shows elements, storeys, trades, how sure the DIN 276 cost groups are, BoQ items and the proposed construction sections per building. Writes `<model>_Analyse.json` next to the IFC. |
 | **Bauablauf-Studio öffnen** | `scripts/app_bauen.py`: writes `Bauablauf-Studio_<model>.html` next to the IFC (or into *Ausgabe*) and opens it in the browser. |
 | **Plan übernehmen** | Pick the plan exported from the app (JSON). `scripts/plan_ins_ifc.py` writes it as the IFC's work schedule into `<model>_mit_Plan.ifc` (or into the original, if ticked). **In Bonsai laden** then opens that IFC in Bonsai, so *Scene › Scheduling* shows the new schedule. |
-| **4D-Film rendern** | `blender/render_4d.py` (and `blender/collage.py`): whole building, cutaway, one storey, or all of them plus a collage. Options: growing elements, frames per week, video or stills, focus on one construction section, output folder (default `render/` next to the IFC). **Ordner öffnen** when done. |
+| **4D-Film rendern** | `blender/render_4d.py` (and `blender/collage.py`): whole building, cutaway, one storey, or all of them plus a collage. Options: growing elements, colour under construction (*Farbe im Bau*: green as Bonsai shows it, or each trade in its trade colour with a legend, `--farbe=gewerk`), frames per week, video or stills, focus on one construction section, output folder (default `render/` next to the IFC). **Ordner öffnen** when done. |
 
 Every button runs the script in a **separate background Blender** (`blender -b --python …`), so
 Blender stays usable, your open scene is never changed, and the results are identical to the

@@ -3,7 +3,7 @@
 // A layout (or a script, or a test) creates one core and talks only to it:
 //
 //   const kern = erzeugeKern(analyse, { pfade, speicherSchluessel });
-//   kern.on("plan", (plan) => …);           // events: plan, auswahl, zeit, fehler, verlauf, tabelle, …
+//   kern.on("plan", (plan) => …);           // events: plan, auswahl, zeit, fehler, verlauf, tabelle, thema, datei, …
 //   kern.setzeKolonnen("Trockenbau", 2);    // commands change the scenario and re-plan
 //   kern.aendereVorgang(schluessel, { dauer: 6, vor: [{ von, typ: "EA", abstand: 2 }] });
 //   kern.setzeIst(schluessel, { anfang: "2027-04-12", menge: 640 });   // actuals (Soll-Ist)
@@ -17,25 +17,28 @@
 //
 // GPL-3.0-or-later, part of bauablauf-4d.
 
-import { planen, msProjectXml, msProjectLesen, LEISTUNG, LINK_TYPEN, BUNDESLAENDER, STANDARD_KALENDER,
-         erzeugeKalender, feiertage, leistungen, leistungswert, abweichung, regelnVon, konfliktePruefen, auslastung, fruehesterBeginnVon, NACH,
-         ZUSATZ_STANDARD, ZUSATZ_ANKER, zusatzVon, faecher, gliederungVon, hatKatalog, vorgabeLeistung, GLIEDERUNGEN, veKurz, eigenVon,
+import { planen, msProjectXml, msProjectLesen, LEISTUNG, LINK_TYPEN, BUNDESLAENDER,
+         feiertage, leistungen, leistungswert, regelnVon, konfliktePruefen, auslastung, fruehesterBeginnVon, NACH,
+         ZUSATZ_STANDARD, ZUSATZ_ANKER, zusatzVon, faecher, gliederungVon, hatKatalog, vorgabeLeistung, veKurz, eigenVon,
          elementVorgaenge, stueckId, stueckTeilen } from "./engine.js";
 import { t, setzeSprache, aktuelleSprache, locale, SPRACHEN } from "./texte.js";
-import { SPALTEN_SAETZE, eingebauteSpalten, feldSpalte, tabelleLesen, tabelleSchreiben, datumLesen, zahlLesen, zahlText } from "./tabelle.js";
-import { kostenAuswerten, kostenTabellen, kostenCsv, losVonOz, KOSTEN_TABELLEN, QUELLEN } from "./kosten.js";
+import { FELD_TYPEN, JE_GLIEDERUNG, neuerZustand as neuerZustandVon, zustandErgaenzen,
+         eigenBereinigen, istBereinigen, optionenBereinigen,
+         projektLesen, projektSchreiben, tabelleBereinigen, planweg, planKosten, planJson, kalenderVonZustand, gewerkListeVon } from "./planweg.js";
+import { farbeIn, farbenVon, farbeLesen, standardFarbe, OHNE_FARBE } from "./gewerkfarben.js";
+import { zwischenstandLesen, naechsteNummer, zwischenstandName, arbeitsdateiName, heute } from "./zwischenstand.js";
+import { SPALTEN_SAETZE, eingebauteSpalten, feldSpalte, tabelleLesen, tabelleSchreiben, datumLesen, zahlLesen, zahlText, datumLang } from "./tabelle.js";
+import { lvStudioLesen, fruehesterBeginnLesen } from "./formate/lvstudio.js";
+import { preiseLesen, preiseCsv as preiseCsvVon } from "./formate/preise-csv.js";
+import { istKostenLesen } from "./formate/istkosten-csv.js";
+import { istListeLesen } from "./formate/ist-csv.js";
+import { kostenTabellen, kostenCsv, KOSTEN_TABELLEN, QUELLEN } from "./kosten.js";
 
-export const PROJEKT_FORMAT = "bauablauf-projekt/3";
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-export const FELD_TYPEN = ["text", "zahl", "datum", "auswahl"];
 // facts, not planning variants: they stay when a remembered scenario is loaded
 // (the Gliederung too: the actuals, changes and baselines belong to it)
 const FAKTEN = ["ist", "istElemente", "statusdatum", "basisplaene", "basisAktiv", "felder", "feldwerte", "preise", "lvPreise", "lvAuftraege", "istKosten", "fruehesterBeginn",
-  "gliederung", "kgEbene", "ablage", "quelle", "eigen"];
-// what belongs to one Gliederung (its task keys): kept per Gliederung in zustand.ablage while another one is used;
-// the own schedule (quelle "eigen") keeps its own in zustand.ablage.eigen the same way
-const JE_GLIEDERUNG = ["aenderungen", "ist", "basisplaene", "basisAktiv", "feldwerte"];
-export const FRUEHESTER_BEGINN_FORMAT = "lvstudio-fruehester-beginn/1";
+  "gliederung", "kgEbene", "ablage", "quelle", "eigen", "gewerkfarben"];
 
 export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, speichern = true, sprache = null } = {}) {
   // ---- events ------------------------------------------------------------------------
@@ -52,229 +55,31 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
   setzeSprache(sprache || speicher.lesen("bauablauf-studio:sprache", "de"));
   const SCHLUESSEL = speicherSchluessel || `bauablauf-studio:${analyse.projekt}`;
 
-  // ---- scenario state: everything that defines a plan -----------------------------------
-  const neuerZustand = () => ({
-    start: "2027-03-01",
-    optionen: Object.fromEntries(analyse.gebaeude.map((g) => [g.gebaeude, g.empfohlen])),
-    schnitte: {}, querschnitte: {}, raster: {}, kolonnen: {},
-    reihenfolge: "geschossweise",
-    // how the work is split into tasks: "vergabe" | "kg" | "gewerk" (null: "vergabe" with a catalogue, else "gewerk")
-    gliederung: null,
-    kgEbene: 3,           // by cost group: 3rd level (331) or 2nd (330)
-    ablage: {},           // per other Gliederung ("gewerk", "vergabe", "kg3", "kg2") or source ("eigen"): its { aenderungen, ist, basisplaene, basisAktiv, feldwerte }
-    // where the tasks come from: "skizze" (the app sketches them from the analysis) or "eigen" (an own schedule)
-    quelle: "skizze",
-    eigen: null,          // the own schedule: { name, herkunft: "modell", start, vorgaenge: [{ id, nr, name, start, ende, dauer, eltern, sammel, gewerk, vor, elemente }] }
-    regeln: {},           // the user's trade sequence: { nachfolger: [{ vor, typ, abstand, einheit: "AT"|"KT" }] }
-    aenderungen: {},      // per task key: { dauer, vor, nichtVor }
-    leistung: {},         // the user's output rates: { gewerk: { einheit: rate } }
-    kalender: JSON.parse(JSON.stringify(STANDARD_KALENDER)),  // { bundesland, schliesszeiten: [{von, bis, name}] }
-    // tasks without elements (site set-up, scaffold, cleaning, handover): [{ id, name, gewerk, dauer, anker, oz, aus? }]
-    zusatz: zusatzVon(null),
-    // Soll-Ist
-    ist: {},              // actuals per task key: { anfang, ende, rest, prozent }
-    istElemente: {},      // feedback per element (from the 3D view): { anfang, ende }
-    statusdatum: null,    // "YYYY-MM-DD": the actuals are as of the end of this day
-    basisplaene: [],      // [{ name, datum, vorgaenge: { key: { start, ende, dauer } } }]
-    basisAktiv: null,     // index of the baseline that is compared and drawn, or null
-    // own columns
-    felder: [],           // [{ id, name, typ: text|zahl|datum|auswahl, optionen }]
-    feldwerte: {},        // per task key: { feldId: value }
-    // costs (5D): the user's price table, awarded prices from LV-Studio, actual costs
-    preise: { positionen: {}, gewerk: {}, kg: {} },  // EP per OZ, per "Gewerk|Einheit", per "KG|Einheit"
-    lvPreise: {},         // per OZ: { ep, quelle, datei, anteile?: { elementId: share } } from an LV-Studio lv.json (lvstudio-lv/1)
-    lvAuftraege: {},      // per Los: { name, auftragnehmer, datum, quelle } from the same file (lvs[].auftrag)
-    istKosten: [],        // [{ datum, betrag, ziel: { art: "los"|"position"|"vorgang", los|oz|schluessel }, text }]
-    // LV-Studio's "Anfang nicht früher als" per Los (lvstudio-fruehester-beginn/1), or null
-    fruehesterBeginn: null,  // { datei, erzeugt, lose: [{ los, gewerk, zuschlag, vorlaufTage, nichtVor }] }
-  });
+  // ---- scenario state: everything that defines a plan (the fields and their cleanup: planweg.js)
+  const neuerZustand = () => neuerZustandVon(analyse);
+  const ergaenzen = (alt) => zustandErgaenzen(analyse, alt);
   const gespeichert = speicher.lesen(SCHLUESSEL, null);
   let z = ergaenzen(gespeichert?.z);
   let szenarien = (gespeichert?.szenarien || []).map((s) => ({ ...s, z: ergaenzen(s.z) }));
-  let tabelle = tabelleErgaenzen(gespeichert?.tabelle);
-  let plan = null, fehler = null, kalender = null, kalenderVon = "";
+  let tabelle = tabelleBereinigen(gespeichert?.tabelle);
+  // the project file: its name without ending (the working file) and the last Zwischenstand number;
+  // neither is an undo step
+  let arbeitsdatei = typeof gespeichert?.arbeitsdatei === "string" && gespeichert.arbeitsdatei ? gespeichert.arbeitsdatei : null;
+  let zwischenstand = zwischenstandLesen(gespeichert?.zwischenstand);
+  let plan = null, fehler = null;
   const verlauf = { zurueck: [], vor: [] };
   const elementNach = new Map(analyse.elemente.map((e) => [e.id, e]));
 
-  /** A scenario state from storage or a file: missing fields from the defaults, wrong ones dropped. */
-  function ergaenzen(alt) {
-    const n = neuerZustand();
-    if (!alt || typeof alt !== "object") return n;
-    const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-    const gebaeude = new Map(analyse.gebaeude.map((g) => [g.gebaeude, g]));
-    const out = { ...n, ...alt };
-    for (const k of Object.keys(out)) if (!(k in n)) delete out[k];  // unknown or old fields (basisplan)
-    out.start = ISO.test(alt.start) ? alt.start : n.start;
-    out.optionen = { ...n.optionen };
-    for (const [g, id] of Object.entries(obj(alt.optionen))) {
-      const gb = gebaeude.get(g);
-      if (gb && (id === "manuell" || gb.optionen.some((o) => o.id === String(id)))) out.optionen[g] = id;
-    }
-    for (const k of ["schnitte", "querschnitte", "raster"]) out[k] = obj(alt[k]);
-    out.kolonnen = Object.fromEntries(Object.entries(obj(alt.kolonnen)).filter(([, v]) => +v >= 1).map(([g, v]) => [g, Math.round(+v)]));
-    out.reihenfolge = alt.reihenfolge === "abschnittsweise" ? "abschnittsweise" : "geschossweise";
-    out.gliederung = GLIEDERUNGEN.includes(alt.gliederung) ? alt.gliederung : null;
-    out.kgEbene = +alt.kgEbene === 2 ? 2 : 3;
-    out.eigen = eigenBereinigen(alt.eigen);
-    out.quelle = alt.quelle === "eigen" && out.eigen ? "eigen" : "skizze";
-    out.ablage = {};
-    for (const [g, a] of Object.entries(obj(alt.ablage))) {
-      if (!/^(gewerk|vergabe|kg[23]|eigen)$/.test(g) || !a || typeof a !== "object") continue;
-      const e = ergaenzen({ felder: alt.felder, ...Object.fromEntries(JE_GLIEDERUNG.map((k) => [k, a[k]])) });
-      out.ablage[g] = Object.fromEntries(JE_GLIEDERUNG.map((k) => [k, e[k]]));
-      if (a.kalender && typeof a.kalender === "object") out.ablage[g].kalender = ergaenzen({ kalender: a.kalender }).kalender;  // the other source's calendar
-    }
-    out.regeln = {};
-    for (const [g, l] of Object.entries(obj(alt.regeln))) if (Array.isArray(l)) out.regeln[g] = regelnVon({ [g]: l })[g];
-    out.leistung = {};
-    for (const [g, r] of Object.entries(obj(alt.leistung))) {
-      const gut = Object.entries(obj(r)).filter(([, v]) => +v > 0).map(([e, v]) => [e, +v]);
-      if (gut.length) out.leistung[g] = Object.fromEntries(gut);
-    }
-    const k = obj(alt.kalender);
-    out.kalender = {
-      bundesland: k.bundesland === "" || BUNDESLAENDER[k.bundesland] ? k.bundesland : n.kalender.bundesland,
-      schliesszeiten: (Array.isArray(k.schliesszeiten) ? k.schliesszeiten : [])
-        .filter((s) => s && ISO.test(s.von) && ISO.test(s.bis) && s.von <= s.bis)
-        .map((s) => ({ von: s.von, bis: s.bis, name: String(s.name || "") })),
-    };
-    // tasks without elements: an additive field of bauablauf-projekt/2; missing = the default list
-    out.zusatz = Array.isArray(alt.zusatz) ? zusatzVon(alt.zusatz) : n.zusatz;
-    // actuals; in bauablauf-projekt/1 the % complete was a task change (aenderungen.fortschritt)
-    out.aenderungen = {};
-    out.ist = {};
-    for (const [s, a] of Object.entries(obj(alt.aenderungen))) {
-      const { fortschritt, ...rest } = obj(a);
-      if (Object.keys(rest).length) out.aenderungen[s] = rest;
-      if (+fortschritt > 0) out.ist[s] = { prozent: Math.min(100, +fortschritt) };
-    }
-    for (const [s, i] of Object.entries(obj(alt.ist))) {
-      const e = istBereinigen(i);
-      if (e) out.ist[s] = e;
-    }
-    out.istElemente = {};
-    for (const [id, m] of Object.entries(obj(alt.istElemente))) {
-      const a = obj(m);
-      if (ISO.test(a.anfang)) out.istElemente[id] = ISO.test(a.ende) && a.ende >= a.anfang ? { anfang: a.anfang, ende: a.ende } : { anfang: a.anfang };
-    }
-    out.statusdatum = ISO.test(alt.statusdatum) ? alt.statusdatum : null;
-    // baselines; bauablauf-projekt/1 had one (basisplan: { key: {...} })
-    out.basisplaene = (Array.isArray(alt.basisplaene) ? alt.basisplaene : [])
-      .filter((b) => b && typeof b === "object" && b.vorgaenge && typeof b.vorgaenge === "object")
-      .map((b) => ({ name: String(b.name || t("bp.name", 1)), datum: ISO.test(b.datum) ? b.datum : null, vorgaenge: basisBereinigen(b.vorgaenge) }));
-    if (!out.basisplaene.length && alt.basisplan && typeof alt.basisplan === "object") {
-      out.basisplaene = [{ name: "Basisplan", datum: null, vorgaenge: basisBereinigen(alt.basisplan) }];
-      out.basisAktiv = 0;
-    } else {
-      out.basisAktiv = Number.isInteger(alt.basisAktiv) && out.basisplaene[alt.basisAktiv] ? alt.basisAktiv
-        : alt.basisAktiv === undefined && out.basisplaene.length ? out.basisplaene.length - 1 : null;
-    }
-    // own columns and their values
-    const ids = new Set();
-    out.felder = (Array.isArray(alt.felder) ? alt.felder : []).filter((f) => f && /^f\d+$/.test(f.id) && !ids.has(f.id) && ids.add(f.id))
-      .map((f) => ({ id: f.id, name: String(f.name || f.id), typ: FELD_TYPEN.includes(f.typ) ? f.typ : "text",
-                     optionen: optionenBereinigen(f.optionen) }));
-    out.feldwerte = {};
-    for (const [s, w] of Object.entries(obj(alt.feldwerte))) {
-      const gut = Object.entries(obj(w)).filter(([id, x]) => ids.has(id) && x !== null && x !== "");
-      if (gut.length) out.feldwerte[s] = Object.fromEntries(gut);
-    }
-    const p = obj(alt.preise), zahlen = (o) => Object.fromEntries(Object.entries(obj(o)).filter(([, v]) => Number.isFinite(+v) && +v >= 0).map(([k, v]) => [k, +v]));
-    out.preise = { positionen: zahlen(p.positionen), gewerk: zahlen(p.gewerk), kg: zahlen(p.kg) };
-    out.lvPreise = Object.fromEntries(Object.entries(obj(alt.lvPreise)).filter(([, v]) => v && Number.isFinite(+v.ep))
-      .map(([oz, v]) => {
-        const anteile = Object.fromEntries(Object.entries(obj(v.anteile)).filter(([, w]) => Number.isFinite(+w) && +w > 0).map(([id, w]) => [id, +w]));
-        return [oz, { ep: +v.ep, quelle: String(v.quelle || ""), datei: String(v.datei || ""), ...(Object.keys(anteile).length ? { anteile } : {}) }];
-      }));
-    out.lvAuftraege = Object.fromEntries(Object.entries(obj(alt.lvAuftraege)).filter(([, a]) => a && typeof a === "object")
-      .map(([los, a]) => [los, auftragBereinigen(a)]));
-    out.fruehesterBeginn = fruehesterBeginnBereinigen(alt.fruehesterBeginn);
-    out.istKosten = (Array.isArray(alt.istKosten) ? alt.istKosten : []).filter((k) => k && ISO.test(k.datum) && Number.isFinite(+k.betrag))
-      .map((k) => ({ datum: k.datum, betrag: +k.betrag, ziel: k.ziel && typeof k.ziel === "object" ? k.ziel : null, text: String(k.text || "") }));
-    return out;
-  }
-  /** an own schedule from storage or a file: tasks with an id, links of the four types, element ids as strings */
-  function eigenBereinigen(e) {
-    if (!e || typeof e !== "object" || !Array.isArray(e.vorgaenge)) return null;
-    const ids = new Set();
-    const vorgaenge = e.vorgaenge.filter((v) => v && v.id != null && String(v.id) !== "" && !ids.has(String(v.id)) && ids.add(String(v.id)))
-      .map((v) => ({ id: String(v.id), nr: String(v.nr ?? ""), name: String(v.name ?? ""), start: ISO.test(v.start) ? v.start : null,
-        ende: ISO.test(v.ende) ? v.ende : null, dauer: Number.isFinite(+v.dauer) && v.dauer !== null ? Math.max(0, Math.round(+v.dauer)) : null,
-        eltern: v.eltern != null ? String(v.eltern) : null, sammel: !!v.sammel, gewerk: String(v.gewerk ?? ""),
-        vor: (Array.isArray(v.vor) ? v.vor : []).filter((l) => l && l.von != null).map((l) => ({ von: String(l.von), typ: LINK_TYPEN.includes(l.typ) ? l.typ : "EA",
-          abstand: Math.round(+l.abstand || 0), einheit: l.einheit === "KT" ? "KT" : "AT" })),
-        elemente: (Array.isArray(v.elemente) ? v.elemente : []).map(String) }));
-    const k = e.kalender && typeof e.kalender === "object" ? e.kalender : null;
-    const kalender = k ? { name: String(k.name || ""), wochentage: (Array.isArray(k.wochentage) ? k.wochentage : []).map(Number).filter((d) => d >= 1 && d <= 7),
-      ausnahmen: (Array.isArray(k.ausnahmen) ? k.ausnahmen : []).filter((a) => a && ISO.test(a.von) && ISO.test(a.bis) && a.von <= a.bis)
-        .map((a) => ({ von: a.von, bis: a.bis, name: String(a.name || "") })) } : null;
-    return vorgaenge.length ? { name: String(e.name || ""), herkunft: String(e.herkunft || ""), start: ISO.test(e.start) ? e.start : null,
-      ...(kalender ? { kalender } : {}), vorgaenge } : null;
-  }
-  function istBereinigen(i) {
-    if (!i || typeof i !== "object") return null;
-    const e = {};
-    if (ISO.test(i.anfang)) e.anfang = i.anfang;
-    if (ISO.test(i.ende) && (!e.anfang || i.ende >= e.anfang)) e.ende = i.ende;
-    if (+i.prozent > 0) e.prozent = Math.min(100, +i.prozent);
-    if (Number.isInteger(+i.rest) && +i.rest >= 0 && i.rest !== null && i.rest !== "") e.rest = +i.rest;
-    if (e.ende) { e.prozent = 100; delete e.rest; }
-    return Object.keys(e).length ? e : null;
-  }
-  function auftragBereinigen(a) {
-    return { name: String(a.name || ""), auftragnehmer: String(a.auftragnehmer || ""), datum: ISO.test(a.datum) ? a.datum : null, quelle: String(a.quelle || "") };
-  }
-  function fruehesterBeginnBereinigen(f) {
-    if (!f || typeof f !== "object" || !Array.isArray(f.lose)) return null;
-    const lose = f.lose.filter((l) => l && ISO.test(l.nichtVor) && (l.los != null || l.gewerk))
-      .map((l) => ({ los: l.los != null ? String(l.los) : "", gewerk: String(l.gewerk || ""), zuschlag: ISO.test(l.zuschlag) ? l.zuschlag : null,
-                     vorlaufTage: Number.isFinite(+l.vorlaufTage) && l.vorlaufTage !== null ? +l.vorlaufTage : null, nichtVor: l.nichtVor }));
-    return lose.length ? { datei: String(f.datei || ""), erzeugt: ISO.test(f.erzeugt) ? f.erzeugt : null, lose } : null;
-  }
-  function basisBereinigen(v) {
-    const out = {};
-    for (const [s, b] of Object.entries(v)) if (b && ISO.test(b.start) && ISO.test(b.ende)) out[s] = { start: b.start, ende: b.ende, dauer: Math.max(1, +b.dauer || 1) };
-    return out;
-  }
-  const optionenBereinigen = (o) => [...new Set((Array.isArray(o) ? o : String(o || "").split(/[;,\n]/)).map((x) => String(x).trim()).filter(Boolean))];
 
   /** The table's view (not undoable, saved with the project): visible columns, widths, column sets. */
-  function tabelleErgaenzen(alt) {
-    const a = alt && typeof alt === "object" ? alt : {};
-    const liste = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === "string") : null);
-    const saetze = {};
-    for (const [name, ids] of Object.entries(a.saetze && typeof a.saetze === "object" ? a.saetze : {})) if (liste(ids) && !SPALTEN_SAETZE[name]) saetze[name] = liste(ids);
-    const breiten = {};
-    for (const [id, b] of Object.entries(a.breiten && typeof a.breiten === "object" ? a.breiten : {})) if (+b >= 20) breiten[id] = Math.round(+b);
-    return { satz: typeof a.satz === "string" ? a.satz : "standard", spalten: liste(a.spalten) || [...SPALTEN_SAETZE.standard], breiten, saetze };
-  }
-
-  function kalenderJetzt() {
-    const k = JSON.stringify(z.kalender);
-    if (k !== kalenderVon) { kalender = erzeugeKalender(z.kalender); kalenderVon = k; }
-    return kalender;
-  }
+  const kalenderJetzt = () => kalenderVonZustand(z);
   const meldungVon = (e) => (e.schluessel ? t(e.schluessel, ...(e.werte || [])) : e.message);
-  const sichern = () => speicher.schreiben(SCHLUESSEL, { z, szenarien, tabelle });
+  const sichern = () => speicher.schreiben(SCHLUESSEL, { z, szenarien, tabelle, arbeitsdatei: arbeitsdatei || undefined, zwischenstand: zwischenstand || undefined });
 
   function berechnen() {
     try {
-      plan = planen(analyse, z);
+      plan = planweg(analyse, z);  // with the chosen baseline and the variances
       fehler = null;
-      // the chosen baseline and the variances against it
-      const basis = z.basisAktiv != null ? z.basisplaene[z.basisAktiv] : null;
-      const kal = kalenderJetzt(), tagBei = (iso) => kal.zuTag(plan.start, iso);
-      for (const v of plan.vorgaenge) {
-        v.basis = basis?.vorgaenge[v.schluessel] || null;
-        v.abw = abweichung(v, v.basis, tagBei, z.statusdatum);
-      }
-      plan.basisplan = basis ? basis.name : null;
-      if (basis) {
-        plan.basisEnde = Object.values(basis.vorgaenge).reduce((m, b) => (b.ende > m ? b.ende : m), "");
-        plan.abwEnde = plan.basisEnde ? tagBei(plan.ende) - tagBei(plan.basisEnde) : null;
-      }
-      plan.verspaetet = plan.vorgaenge.filter((v) => v.abw?.ampel === "verspaetet").length;
-      plan.verschoben = plan.vorgaenge.filter((v) => v.abw?.ampel === "verschoben").length;
       melde("plan", plan);
     } catch (e) {
       fehler = meldungVon(e);
@@ -321,10 +126,17 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     berechnen(); melde("verlauf", kern.verlauf);
   }
 
+  /** the colour a step would have without its own one, the other own colours as they are (what „Zurücksetzen“ gives) */
+  const zurueckGaebe = (name) => {
+    const { [name]: _, ...andere } = z.gewerkfarben;
+    const namen = Object.keys(plan?.farben || {});
+    return (namen.includes(name) ? farbenVon(namen, andere)[name] : null) ?? standardFarbe(name);
+  };
+
   // ---- actuals (Soll-Ist) ---------------------------------------------------------------------
   const vorgangVon = (s) => plan?.vorgaenge.find((v) => v.schluessel === s) || null;
   const fehlerText = (schluessel, ...werte) => new Error(t(schluessel, ...werte));
-  const datumText = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString(locale(), { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+  const datumText = (iso) => datumLang({ kern }, iso);
   const leer = (x) => x === null || x === undefined || x === "";
   /**
    * The new actuals of one task after a change { anfang, ende, rest, prozent, menge } (null
@@ -462,24 +274,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     return betroffen.size;
   }
 
-  // ---- reading actuals from a list (CSV, pasted from Excel) -------------------------------------
-  const KOPF = {  // header names (lower case, letters and digits only) → field
-    id: ["id", "nr", "vorgangnr", "vorgangsnr", "vorgangsnummer", "vorgangid", "taskid", "uid"],
-    name: ["name", "vorgang", "vorgangsname", "taskname", "bezeichnung", "task"],
-    schluessel: ["schluessel", "schlüssel", "key"],
-    element: ["globalid", "bauteil", "bauteilglobalid", "guid", "ifcguid", "element", "elementid"],
-    anfang: ["istanfang", "anfang", "actualstart", "begonnen", "begonnenam", "start", "beginn", "istbeginn", "started"],
-    ende: ["istende", "ende", "actualfinish", "fertig", "fertigam", "finish", "finished"],
-    menge: ["menge", "istmenge", "quantity", "erbracht", "erbrachtemenge", "mengeprozent"],
-    prozent: ["prozent", "abg", "abgeschlossen", "fortschritt", "percentcomplete", "complete", "compl", "fertigstellung"],
-    rest: ["restdauer", "rest", "remaining", "remainingduration"],
-  };
-  const kopfFeld = (zelle) => {
-    const roh = String(zelle).toLowerCase();
-    const s = roh.replace(/[^a-z0-9äöüß]/g, "");
-    if (roh.includes("%")) return s.includes("menge") ? "mengeProzent" : "prozent";  // "Menge/%": decided per value
-    return Object.keys(KOPF).find((k) => KOPF[k].includes(s)) || null;
-  };
+  // ---- reading actuals from a list (CSV, pasted from Excel; read by formate/ist-csv.js) ---------
   /** the task or element a row names: V012 / 12, a task key, a task name or an element GlobalId */
   function zielVon(text, art) {
     const s = String(text || "").trim();
@@ -496,42 +291,25 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
   }
   /** run an import of actuals on a target ({ist, istElemente}); returns one entry per row */
   function istListeLaufen(text, ziel) {
-    const roh = tabelleLesen(text).filter((r) => r.some((c) => String(c).trim()));
-    if (!roh.length) return { zeilen: [], kopf: false };
-    const felder = roh[0].map(kopfFeld);
-    const kopf = felder.some((f) => ["id", "name", "schluessel", "element"].includes(f)) && felder.some((f) => ["anfang", "ende", "menge", "prozent", "rest"].includes(f));
-    // without a header: Vorgang (ID, name or GlobalId); Ist-Anfang; Ist-Ende; Menge or %
-    const spalten = kopf ? felder : ["?", "anfang", "ende", "mengeProzent"];
-    const zeilen = [];
-    for (const [i, r] of (kopf ? roh.slice(1) : roh).entries()) {
-      const zeile = { nr: i + (kopf ? 2 : 1), roh: r, ziel: null, werte: {}, fehler: null };
-      zeilen.push(zeile);
+    const gelesen = istListeLesen(text, aktuelleSprache());
+    const zeilen = gelesen.zeilen.map(({ nr, roh, ziele, werte, fehler }) => {
+      const zeile = { nr, roh, ziel: null, werte: {}, fehler: null };
       try {
-        const zelle = (f) => { const j = spalten.indexOf(f); return j >= 0 ? String(r[j] ?? "").trim() : ""; };
-        let ziel_ = null;
-        for (const f of ["element", "id", "schluessel", "name", "?"]) if (!ziel_ && zelle(f)) ziel_ = zielVon(zelle(f), f === "?" ? null : f === "schluessel" || f === "name" ? "name" : f);
-        if (!ziel_) throw fehlerText("ist.import.unbekannt", r.find((c) => String(c).trim()) || "");
+        let ziel_ = null;  // the first candidate that names a task or an element
+        for (const k of ziele) if (!ziel_) ziel_ = zielVon(k.text, k.art);
+        if (!ziel_) throw fehlerText("ist.import.unbekannt", roh.find((c) => String(c).trim()) || "");
         zeile.ziel = ziel_;
-        for (const f of ["anfang", "ende"]) if (zelle(f)) {
-          const d = datumLesen(zelle(f));
-          if (!d) throw fehlerText("ist.datum", zelle(f));
-          zeile.werte[f] = d;
-        }
-        const mp = zelle("mengeProzent") || "";
-        if (zelle("prozent") || mp.includes("%")) zeile.werte.prozent = zahlLesen(zelle("prozent") || mp, aktuelleSprache());
-        else if (zelle("menge") || mp) zeile.werte.menge = zahlLesen(zelle("menge") || mp, aktuelleSprache());
-        if (zelle("rest")) zeile.werte.rest = zahlLesen(zelle("rest"), aktuelleSprache());
-        for (const k of ["prozent", "menge", "rest"]) if (k in zeile.werte && Number.isNaN(zeile.werte[k])) throw fehlerText("tab.zahlUnklar", zelle(k) || mp);
-        if (!Object.keys(zeile.werte).length) throw fehlerText("ist.import.leer");
+        zeile.werte = werte;
+        if (fehler) throw new Error(fehler);
         if (ziel_.art === "element") {
-          const w = zeile.werte;
-          if (w.ende) elementeAnwenden([ziel_.id], "fertig", w.ende, ziel, w.anfang || null);
-          else if (w.anfang) elementeAnwenden([ziel_.id], "begonnen", w.anfang, ziel);
+          if (werte.ende) elementeAnwenden([ziel_.id], "fertig", werte.ende, ziel, werte.anfang || null);
+          else if (werte.anfang) elementeAnwenden([ziel_.id], "begonnen", werte.anfang, ziel);
           else throw fehlerText("ist.import.elementDatum");
-        } else istAnwenden(ziel_.v.schluessel, zeile.werte, ziel);
+        } else istAnwenden(ziel_.v.schluessel, werte, ziel);
       } catch (e) { zeile.fehler = e.message; }
-    }
-    return { zeilen, kopf };
+      return zeile;
+    });
+    return { zeilen, kopf: gelesen.kopf };
   }
   const istKopie = () => ({ ist: JSON.parse(JSON.stringify(z.ist)), istElemente: JSON.parse(JSON.stringify(z.istElemente)) });
 
@@ -614,8 +392,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     if (!plan) return null;
     const k = [plan, Math.round(zeit * 10)].join("|"), schl = `${verlauf.zurueck.length}|${verlauf.vor.length}|${k}`;
     if (kostenVon !== plan || kostenCache?._schl !== schl) {
-      const kal = kalenderJetzt();
-      kostenCache = kostenAuswerten(analyse, plan, z, { tagBei: (iso) => kal.zuTag(plan.start, iso), isoBei: (tag) => kal.zuDatum(plan.start, tag), zeit });
+      kostenCache = planKosten(analyse, plan, z, { zeit });
       Object.defineProperty(kostenCache, "_schl", { value: schl, enumerable: false });
       kostenVon = plan;
     }
@@ -748,10 +525,12 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       if (haupt) z.schnitte[gebaeude] = haupt;
       if (quer) z.querschnitte[gebaeude] = quer;
     }),
-    /** drawn cut lines {x: [...], y: [...]} — switches the building to "manuell" */
-    setzeRaster: (gebaeude, raster) => befehl(() => {
-      z.raster[gebaeude] = { x: [...raster.x], y: [...raster.y] }; z.optionen[gebaeude] = "manuell";
-    }),
+    /** drawn cut lines {x: [...], y: [...]} — switches the building to "manuell"; the same lines again are no step */
+    setzeRaster: (gebaeude, raster) => {
+      const alt = z.raster[gebaeude], gleich = (a, b) => a.length === b.length && a.every((c, i) => c === b[i]);
+      if (z.optionen[gebaeude] === "manuell" && alt && gleich(alt.x, raster.x) && gleich(alt.y, raster.y)) return true;
+      return befehl(() => { z.raster[gebaeude] = { x: [...raster.x], y: [...raster.y] }; z.optionen[gebaeude] = "manuell"; });
+    },
     /** cut lines currently in use for a building, as a grid {x, y} (starting point for drawing) */
     rasterVon(gebaeude) {
       if (z.optionen[gebaeude] === "manuell" && z.raster[gebaeude]) return z.raster[gebaeude];
@@ -798,7 +577,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       return { geaendert: ok, warnung };
     },
 
-    // ---- where the tasks come from: the sketch or an own schedule (T3) ----
+    // ---- where the tasks come from: the sketch or an own schedule ----
     /** "skizze" (the app sketches the tasks from the analysis) or "eigen" (an own schedule, e.g. the model's) */
     get quelle() { return eigenVon(z) ? "eigen" : "skizze"; },
     /** the model's own work schedules (analysis, IfcWorkSchedule): [{ name, vorgaenge (tasks without summaries), elemente }] */
@@ -828,11 +607,31 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       return quelleSetzen(q === "eigen" ? "eigen" : "skizze");
     },
     /** the trades the crews are set for, in plan order, [{ name, gruppe }]: trades, work steps or cost groups */
-    gewerkListe() {
-      const da = new Set((plan?.vorgaenge || []).filter((v) => !v.zusatz).map((v) => v.gewerk));
-      if (gliederungJetzt() !== "kg") return faecher(analyse, z).schritte.filter((s) => da.has(s.name));
-      return [...da].sort((a, b) => a.localeCompare(b, "de", { numeric: true })).map((name) => ({ name, gruppe: `KG ${name.slice(3, 4)}00` }));
+    gewerkListe: () => gewerkListeVon(analyse, z, plan),
+
+    // ---- trade colours: the one place for "colour of this step" (app/gewerkfarben.js) ----
+    /** the colour of a work step, trade or cost group of the plan: the project's own, else app/gewerke.js */
+    /** (a name the plan does not have: a work step's standard colour, else its own colour, else OHNE_FARBE, a grey no trade has) */
+    farbeVon: (name) => farbeIn(plan?.farben, name) ?? z.gewerkfarben[name] ?? OHNE_FARBE,
+    /** the rows of the settings: every trade of the plan, [{ name, farbe, standard, eigen }]; farbe = the colour that
+     *  applies, standard = what „Zurücksetzen“ would give now (the same as farbe without an own colour) */
+    gewerkfarben() {
+      const f = plan?.farben || {};
+      return Object.keys(f).map((name) => ({ name, farbe: f[name], standard: zurueckGaebe(name), eigen: !!z.gewerkfarben[name] }));
     },
+    /** how many own colours are stored, also of steps the plan does not show now (another Gliederung, another model) */
+    get eigeneGewerkfarben() { return Object.keys(z.gewerkfarben).length; },
+    /** an own colour for a step ("#rrggbb"); null, or its standard colour, goes back to the standard */
+    setzeGewerkfarbe: (name, farbe) => {
+      const f = farbe === null ? null : farbeLesen(farbe);
+      if (farbe !== null && !f) return false;
+      const ohne = zurueckGaebe(name);
+      if ((f === null || f === ohne) && !z.gewerkfarben[name]) return false;
+      if (f === z.gewerkfarben[name]) return false;
+      return befehl(() => { if (f === null || f === ohne) delete z.gewerkfarben[name]; else z.gewerkfarben[name] = f; });
+    },
+    /** every step back to its standard colour */
+    gewerkfarbenZuruecksetzen: () => (Object.keys(z.gewerkfarben).length ? befehl(() => { z.gewerkfarben = {}; }) : false),
     /** the work steps (or trades) that rules and output rates are set for, [{ name, gruppe }]: those with elements */
     schrittListe() {
       const F = faecher(analyse, z), da = new Set(analyse.elemente.map((el) => (F.gliederung === "gewerk" ? el.gewerk : F.fach(el).stufe)));
@@ -1211,9 +1010,9 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
      */
     szenarienVergleich() {
       const zeile = (name, zz, aktuell) => {
-        const p = aktuell ? plan : planen(analyse, { ...zz, ...Object.fromEntries(FAKTEN.map((k) => [k, z[k]])) });
-        const kal = kalenderJetzt(), a = auslastung(p, { kolonnen: zz.kolonnen, kalender: kal });
-        const k = kostenAuswerten(analyse, p, z, { tagBei: (iso) => kal.zuTag(p.start, iso), isoBei: (tg) => kal.zuDatum(p.start, tg), zeit: p.arbeitstage });
+        const p = aktuell ? plan : planweg(analyse, { ...zz, ...Object.fromEntries(FAKTEN.map((k) => [k, z[k]])) });
+        const a = auslastung(p, { kolonnen: zz.kolonnen, kalender: kalenderJetzt() });
+        const k = planKosten(analyse, p, z, { zeit: p.arbeitstage });
         const gewerke = [...new Set(p.vorgaenge.filter((v) => !v.zusatz).map((v) => v.gewerk))];
         return { name, aktuell, ende: p.ende, wochen: p.wochen, arbeitstage: p.arbeitstage, abschnitte: p.abschnitte.length,
           kolonnen: gewerke.reduce((s, g) => s + (zz.kolonnen[g] || 1), 0), spitze: a.spitze, gleichmass: a.gleichmass,
@@ -1271,30 +1070,18 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     /** rows of the price table: positions without a price and benchmarks per trade / cost group and unit */
     preisZeilen,
     /** the price table as CSV (Art; Schlüssel; Bezeichnung; Einheit; Menge; EP), to fill in Excel */
-    preiseCsv() {
-      const en = aktuelleSprache() === "en";
-      const zeilen = [en ? ["Kind", "Key", "Name", "Unit", "Quantity", "Unit price"] : ["Art", "Schlüssel", "Bezeichnung", "Einheit", "Menge", "EP"],
-        ...preisZeilen().map((r) => [r.art, r.schluessel, r.name, r.einheit, r.menge != null ? String(r.menge).replace(".", en ? "." : ",") : "",
-          r.ep != null ? String(r.ep).replace(".", en ? "." : ",") : ""])];
-      return "\ufeff" + tabelleSchreiben(zeilen, ";") + "\r\n";
-    },
-    /** read such a table back (CSV or pasted): rows with Art, Schlüssel and EP; one undo step. → { gesetzt, fehler } */
+    preiseCsv: () => preiseCsvVon(preisZeilen(), aktuelleSprache()),
+    /** the price table read back (formate/preise-csv.js); one undo step. → { gesetzt, fehler: [{ zeile, meldung }] } */
     preiseImportieren(text) {
-      const roh = tabelleLesen(text).filter((r) => r.some((c) => String(c).trim()));
-      const fehlerListe = []; let gesetzt = 0;
-      const kopf = roh[0] && /art|kind/i.test(roh[0][0]);
+      const { zeilen, fehler } = preiseLesen(text, aktuelleSprache());
       befehl(() => {
-        for (const [i, r] of (kopf ? roh.slice(1) : roh).entries()) {
-          const art = String(r[0] || "").trim().toLowerCase(), schl = String(r[1] || "").trim(), ep = String(r[r.length - 1] ?? "").trim();
-          if (!["position", "gewerk", "kg"].includes(art) || !schl) { fehlerListe.push({ zeile: i + (kopf ? 2 : 1), meldung: t("kosten.zeileUnklar") }); continue; }
+        for (const { art, schluessel, ep } of zeilen) {
           const ziel = z.preise[art === "position" ? "positionen" : art];
-          if (!ep) { delete ziel[schl]; continue; }
-          const n = zahlLesen(ep, aktuelleSprache());
-          if (!(n >= 0)) { fehlerListe.push({ zeile: i + (kopf ? 2 : 1), meldung: t("tab.zahlUnklar", ep) }); continue; }
-          ziel[schl] = n; gesetzt++;
+          if (ep == null) delete ziel[schluessel];
+          else ziel[schluessel] = ep;
         }
       });
-      return { gesetzt, fehler: fehlerListe };
+      return { gesetzt: zeilen.filter((r) => r.ep != null).length, fehler };
     },
     /**
      * Awarded prices from LV-Studio's lv.json (lvstudio-lv/1): per OZ the Auftragspreis (X86/X84),
@@ -1305,32 +1092,9 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
      * reported in ohneBauteil). → { zugeordnet, ohneTreffer: [oz], auftraege, mitAnteilen, ohneBauteil, hinweise }
      */
     lvStudioImportieren(text, datei = "") {
-      let d;
-      try { d = JSON.parse(text); } catch { throw fehlerText("kosten.lvKeinJson"); }
-      if (d?.format !== "lvstudio-lv/1" || !Array.isArray(d.lvs)) throw fehlerText("kosten.lvFormat", d?.format || "?");
-      const bekannt = new Set((analyse.positionen || []).map((p) => p.oz)), neu = {}, ohneTreffer = [], auftraege = {};
-      let mitAnteilen = 0, ohneBauteil = 0;
-      for (const lvx of d.lvs) {
-        const los = lvx.los != null && lvx.los !== "" ? String(lvx.los) : losVonOz(lvx.positionen?.[0]?.oz);
-        if (los && lvx.auftrag && typeof lvx.auftrag === "object") auftraege[los] = auftragBereinigen({ ...lvx.auftrag, name: lvx.name });
-        for (const p of lvx.positionen || []) {
-          const ep = p.auftragspreis?.wert ?? p.einheitspreis;
-          if (ep == null || !p.oz) continue;
-          if (!bekannt.has(p.oz)) { ohneTreffer.push(p.oz); continue; }
-          const anteile = {};
-          for (const m of Array.isArray(p.mengenzeilen) ? p.mengenzeilen : []) {
-            if (!(+m?.anteil > 0)) continue;
-            if (m.elementId && elementNach.has(m.elementId)) anteile[m.elementId] = (anteile[m.elementId] || 0) + +m.anteil;
-            else ohneBauteil++;
-          }
-          if (Object.keys(anteile).length) mitAnteilen++;
-          neu[p.oz] = { ep: +ep, quelle: p.auftragspreis ? p.auftragspreis.quelle || "x86" : "lv", datei: p.auftragspreis?.datei || datei,
-                        ...(Object.keys(anteile).length ? { anteile } : {}) };
-        }
-      }
-      befehl(() => { z.lvPreise = neu; z.lvAuftraege = auftraege; });
-      return { zugeordnet: Object.keys(neu).length, ohneTreffer, auftraege: Object.keys(auftraege).length, mitAnteilen, ohneBauteil,
-               hinweise: Array.isArray(d.hinweise) ? d.hinweise : [] };
+      const { lvPreise, lvAuftraege, bericht } = lvStudioLesen(text, analyse, datei);
+      befehl(() => { z.lvPreise = lvPreise; z.lvAuftraege = lvAuftraege; });
+      return bericht;
     },
     lvPreiseEntfernen: () => befehl(() => { z.lvPreise = {}; z.lvAuftraege = {}; }),
     /**
@@ -1340,11 +1104,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
      * (spaeter = tasks that now start later than before)
      */
     fruehesterBeginnImportieren(text, datei = "") {
-      let d;
-      try { d = JSON.parse(text); } catch { throw fehlerText("kosten.lvKeinJson"); }
-      if (d?.format !== FRUEHESTER_BEGINN_FORMAT || !Array.isArray(d.lose)) throw fehlerText("fb.format", d?.format || "?");
-      const neu = fruehesterBeginnBereinigen({ ...d, datei });
-      if (!neu) throw fehlerText("fb.leer");
+      const neu = fruehesterBeginnLesen(text, datei);
       const vorher = new Map(plan.vorgaenge.map((v) => [v.schluessel, v.start]));
       befehl(() => { z.fruehesterBeginn = neu; });
       const betroffen = plan.vorgaenge.filter((v) => v.nichtVorLv);
@@ -1367,18 +1127,21 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       z.istKosten = [...z.istKosten, { datum: d, betrag: b, ziel: zi, text: String(text || "") }].sort((a, c) => a.datum.localeCompare(c.datum));
     }),
     istKostenEntfernen: (i) => befehl(() => { z.istKosten = z.istKosten.filter((_, j) => j !== i); }),
-    /** paste actual costs from Excel: Datum; Betrag; Los/OZ/Vorgang; Text — one undo step. → { gesetzt, fehler } */
+    /**
+     * paste actual costs from Excel: Datum; Betrag; Los/OZ/Vorgang; Text (read by formate/istkosten-csv.js);
+     * the targets are resolved here; one undo step. → { gesetzt, fehler: [{ zeile, meldung }] in line order }
+     */
     istKostenImportieren(text) {
-      const roh = tabelleLesen(text).filter((r) => r.some((c) => String(c).trim()));
-      const kopf = roh[0] && !datumLesen(roh[0][0]);
-      const fehlerListe = []; let gesetzt = 0;
+      const { zeilen, fehler } = istKostenLesen(text, aktuelleSprache());
+      let gesetzt = 0;
       kern.gemeinsam(() => {
-        for (const [i, r] of (kopf ? roh.slice(1) : roh).entries()) {
-          try { kern.istKostenHinzufuegen({ datum: r[0], betrag: r[1], ziel: r[2] || null, text: r[3] || "" }); gesetzt++; }
-          catch (e) { fehlerListe.push({ zeile: i + (kopf ? 2 : 1), meldung: e.message }); }
+        for (const { zeile, datum, betrag, ziel, text } of zeilen) {
+          const zi = kostenZielVon(ziel);
+          if (ziel && !zi) { fehler.push({ zeile, meldung: t("kosten.zielUnklar", ziel) }); continue; }
+          kern.istKostenHinzufuegen({ datum, betrag, ziel: zi, text }); gesetzt++;
         }
       });
-      return { gesetzt, fehler: fehlerListe };
+      return { gesetzt, fehler: fehler.sort((a, b) => a.zeile - b.zeile) };
     },
     /** the target of an actual cost as text (V012, OZ, Los 1) */
     kostenZielText: zielText,
@@ -1419,7 +1182,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     // ---- export / import ----
     exportMsProject: () => msProjectXml(plan),
     /** the plan (bauablauf-plan/1) with the cost evaluation (kosten: bauablauf-kosten/1) */
-    exportPlanJson: () => JSON.stringify({ ...plan, kosten: kostenJetzt() }, null, 1),
+    exportPlanJson: () => planJson(analyse, z, { zeit, plan }),
     /** MS Project XML back in: durations, predecessors, constraints, actuals and the status date */
     importMsProject(xmlText) {
       let r;
@@ -1459,8 +1222,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       return { modell: t("st.wo", plan.wochen), abschnitte: t("st.ba", plan.abschnitte.length), terminplan: t("st.vorg", plan.vorgaenge.length),
         takt: t("st.konflikte", kern.konflikte.filter((k) => k.schwere === "warnung").length),
         mengen: pos ? t("st.pos", pos) : t("st.bauteile", analyse.elemente.length),
-        kosten: t("st.mio", ((kern.kosten?.summen.wert || 0) / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 })),
-        filme: t("st.szen", szenarien.length) };
+        kosten: t("st.mio", ((kern.kosten?.summen.wert || 0) / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 })) };
     },
 
     // ---- language ----
@@ -1476,46 +1238,46 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     /** model identity, written into the project file and checked when opening one */
     modell: { projekt: analyse.projekt, ifc: String(pfade.ifc || "").split(/[\\/]/).pop(), elemente: analyse.elemente.length },
     exportProjekt() {
-      return JSON.stringify({
-        format: PROJEKT_FORMAT, programm: "Bauablauf-Studio", gespeichert: new Date().toISOString(),
-        modell: kern.modell, zustand: z, szenarien, tabelle,
-        // derived, not read back: the cost evaluation, so scripts/tabellen.py can write the tables
-        auswertung: kostenJetzt(),
-        ansicht: { zeit: plan && plan.arbeitstage ? Math.round(zeit / plan.arbeitstage * 1000) / 1000 : 1 },
-      }, null, 1);
+      return projektSchreiben({ modell: kern.modell, zustand: z, szenarien, tabelle, auswertung: kostenJetzt(),
+        ansicht: { zeit: plan && plan.arbeitstage ? Math.round(zeit / plan.arbeitstage * 1000) / 1000 : 1 }, zwischenstand });
     },
-    projektSpeichern() {
-      kern.herunterladen(`${kern.dateiname}.bauablauf.json`, kern.exportProjekt(), "application/json");
-      melde("projekt", { art: "gespeichert" });
+    /** the working project file's name without ending: the opened file's (without "Stand NN date"), else the model's */
+    get arbeitsdatei() { return arbeitsdatei || kern.dateiname; },
+    /** the last Zwischenstand number of this project (0 = none yet) */
+    get zwischenstand() { return zwischenstand; },
+    /** download the project file; `name` without ending, by default the working file's (Speichern unter …) */
+    projektSpeichern(name = kern.arbeitsdatei) {
+      const datei = `${name}.bauablauf.json`;
+      kern.herunterladen(datei, kern.exportProjekt(), "application/json");
+      melde("projekt", { art: "gespeichert", datei });
+    },
+    /** download a numbered copy as a backup ("<working file> Stand 03 2026-12-07.bauablauf.json"); the number
+     *  counts up in the project (not an undo step), the working file keeps its name. Returns the file name. */
+    zwischenstandSpeichern(datum = heute()) {
+      zwischenstand = naechsteNummer(zwischenstand); sichern();
+      const datei = zwischenstandName(kern.arbeitsdatei, zwischenstand, datum);
+      kern.herunterladen(datei, kern.exportProjekt(), "application/json");
+      melde("projekt", { art: "zwischenstand", datei, nummer: zwischenstand });
+      return datei;
     },
     /**
      * Open a project file (text), format bauablauf-projekt/3, or the older /2 and /1 (migrated: % complete
      * becomes an actual, the one baseline the first of the list). Throws on a file that is not a
      * project. For another model it returns { geoeffnet: false, abweichungen } unless
-     * trotzdem = true. Undoable.
+     * trotzdem = true. Undoable. datei = the file's name: the working file becomes it without the ending
+     * and without "Stand NN date" (a Zwischenstand), so the next save does not overwrite the copy.
      */
-    projektOeffnen(text, { trotzdem = false } = {}) {
-      let d;
-      try { d = JSON.parse(text); } catch { throw new Error(t("projekt.keinJson")); }
-      if (!d || typeof d !== "object") throw new Error(t("projekt.keinJson"));
-      if (d.format === "bauablauf-plan/1") throw new Error(t("projekt.istPlan"));
-      const [art, version] = String(d.format || "").split("/");
-      if (art !== "bauablauf-projekt") throw new Error(t("projekt.keinFormat"));
-      if (+version > 3) throw new Error(t("projekt.neuer", version));
-      if (!d.zustand || typeof d.zustand !== "object") throw new Error(t("projekt.ohneZustand"));
-      const m = d.modell || {}, abweichungen = [];
-      if (m.projekt && m.projekt !== kern.modell.projekt) abweichungen.push(t("projekt.abwProjekt", m.projekt, kern.modell.projekt));
-      if (m.ifc && kern.modell.ifc && m.ifc !== kern.modell.ifc) abweichungen.push(t("projekt.abwIfc", m.ifc, kern.modell.ifc));
-      if (m.elemente != null && m.elemente !== kern.modell.elemente) abweichungen.push(t("projekt.abwElemente", m.elemente, kern.modell.elemente));
+    projektOeffnen(text, { trotzdem = false, datei = null } = {}) {
+      const { zustand: neu, szenarien: neueSzenarien, abweichungen, tabelle: neueTabelle, ansicht, zwischenstand: nummer } = projektLesen(analyse, text, kern.modell);
       if (abweichungen.length && !trotzdem) return { geoeffnet: false, abweichungen };
-      const neu = ergaenzen(d.zustand);
-      const neueSzenarien = (Array.isArray(d.szenarien) ? d.szenarien : []).filter((s) => s && s.z)
-        .map((s) => ({ ...s, name: String(s.name || ""), z: ergaenzen(s.z) }));
       befehl(() => { z = neu; szenarien = neueSzenarien; }, { mitSzenarien: true });
       melde("szenarien", szenarien);
       if (z !== neu) return { geoeffnet: false, abweichungen, fehler: t("projekt.planFehler") };  // taken back by befehl()
-      if (d.tabelle) { tabelle = tabelleErgaenzen(d.tabelle); sichern(); melde("tabelle", tabelle); }
-      if (plan && d.ansicht && +d.ansicht.zeit >= 0) setzeZeit(+d.ansicht.zeit * plan.arbeitstage);
+      zwischenstand = nummer;
+      if (datei) arbeitsdatei = arbeitsdateiName(datei) || null;
+      sichern();
+      if (neueTabelle) { tabelle = neueTabelle; sichern(); melde("tabelle", tabelle); }
+      if (plan && ansicht) setzeZeit(ansicht.zeit * plan.arbeitstage);
       melde("projekt", { art: "geoeffnet" });
       return { geoeffnet: true, abweichungen, szenarien: szenarien.length };
     },
@@ -1524,6 +1286,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       a.href = URL.createObjectURL(inhalt instanceof Blob ? inhalt : new Blob([inhalt], { type: typ }));
       a.download = name; document.body.appendChild(a); a.click(); a.remove();  // stays on this computer
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      melde("datei", { name, art: "export" });  // the Ablage lists it
     },
     dateiname: analyse.projekt.replace(/\s*\(.*?\)/g, "").replace(/[äöüÄÖÜß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue", ß: "ss" })[c])
       .replace(/\W+/g, "_"),

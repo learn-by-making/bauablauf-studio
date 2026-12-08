@@ -16,8 +16,9 @@ With --ifc (needs IfcOpenShell, e.g. under Blender with Bonsai) the model is che
 the file: the project name, and the unit prices of the IFC cost schedule against the ones in
 the tables. Differences are reported, nothing is changed.
 
-The column definitions and the number format are the same as in app/kosten.js;
-tests/kosten.test.mjs runs this script and compares the files byte by byte.
+The columns of each table (key, title, kind) come with the file, as the app wrote them
+(``tabellen`` of the evaluation, app/kosten.js); this script only formats, with the number format
+of app/kosten.js. tests/kosten.test.mjs runs it and compares the files byte by byte.
 
 GPL-3.0-or-later, part of bauablauf-4d.
 """
@@ -27,42 +28,6 @@ import sys
 from pathlib import Path
 
 KOSTEN_FORMAT = "bauablauf-kosten/1"
-GRUPPE = [["wert", "Gesamtwert", "Total value", "m"], ["pv", "Geplanter Wert", "Planned value", "m"],
-          ["ev", "Erbrachter Wert", "Earned value", "m"], ["ac", "Ist-Kosten", "Actual cost", "m"],
-          ["abwTermin", "Abweichung Termin (EW−GW)", "Schedule variance (EV−PV)", "m"],
-          ["abwKosten", "Abweichung Kosten (EW−IK)", "Cost variance (EV−AC)", "m"],
-          ["ohnePreis", "Bauteile ohne Preis", "Elements without price", "t"]]
-TABELLEN = {
-    "positionen": ("Kostenverfolgung_Positionen", [
-        ["los", "Los", "Lot", "t"], ["oz", "OZ", "Item", "t"], ["kurztext", "Kurztext", "Short text", "t"], ["einheit", "Einheit", "Unit", "t"],
-        ["ep", "EP", "Unit price", "m"], ["quelle", "Preisquelle", "Price source", "t"], ["menge", "Menge gesamt", "Total quantity", "q"],
-        ["sollMenge", "Soll-Menge bis Stichtag (Basisplan)", "Planned quantity to date (baseline)", "q"], ["istMenge", "Ist-Menge", "Actual quantity", "q"],
-        ["wert", "Gesamtwert", "Total value", "m"], ["pv", "Geplanter Wert", "Planned value", "m"], ["ev", "Erbrachter Wert", "Earned value", "m"],
-        ["ac", "Ist-Kosten", "Actual cost", "m"], ["abwTermin", "Abweichung Termin (EW−GW)", "Schedule variance (EV−PV)", "m"],
-        ["abwKosten", "Abweichung Kosten (EW−IK)", "Cost variance (EV−AC)", "m"]]),
-    "vorgaenge": ("Kostenverfolgung_Vorgaenge", [
-        ["id", "ID", "ID", "t"], ["name", "Vorgang", "Task", "t"], ["gewerk", "Gewerk", "Trade", "t"], ["start", "Anfang", "Start", "d"],
-        ["ende", "Ende", "Finish", "d"], ["wert", "Gesamtwert", "Total value", "m"], ["pv", "Geplanter Wert", "Planned value", "m"],
-        ["ev", "Erbrachter Wert", "Earned value", "m"], ["ac", "Ist-Kosten", "Actual cost", "m"],
-        ["abwTermin", "Abweichung Termin (EW−GW)", "Schedule variance (EV−PV)", "m"],
-        ["abwKosten", "Abweichung Kosten (EW−IK)", "Cost variance (EV−AC)", "m"], ["ohnePreis", "Bauteile ohne Preis", "Elements without price", "t"]]),
-    "lose": ("Kostenverfolgung_Lose", [["gruppe", "Los", "Lot", "t"]] + GRUPPE),
-    "gewerke": ("Kostenverfolgung_Gewerke", [["gruppe", "Gewerk", "Trade", "t"]] + GRUPPE),
-    "kg": ("Kostenverfolgung_KG", [["gruppe", "Kostengruppe", "Cost group", "t"]] + GRUPPE),
-    "vergabe": ("Kostenverfolgung_Vergabeeinheiten", [["gruppe", "Vergabeeinheit", "Work package (Vergabeeinheit)", "t"]] + GRUPPE),
-    "wochen": ("Mittelabfluss_Wochen", [
-        ["kw", "KW", "Week", "t"], ["von", "von", "from", "d"], ["bis", "bis", "to", "d"],
-        ["sollBasis", "Soll Basisplan", "Planned (baseline)", "m"], ["sollAktuell", "Soll aktuell", "Planned (current)", "m"],
-        ["ev", "Erbracht", "Earned", "m"], ["ac", "Ist-Kosten", "Actual cost", "m"],
-        ["sollBasisKum", "Soll Basisplan kumuliert", "Planned (baseline) cumulative", "m"],
-        ["sollAktuellKum", "Soll aktuell kumuliert", "Planned (current) cumulative", "m"],
-        ["evKum", "Erbracht kumuliert", "Earned cumulative", "m"], ["acKum", "Ist-Kosten kumuliert", "Actual cost cumulative", "m"]]),
-    "leistungsmeldung": ("Leistungsmeldung", [
-        ["los", "Los", "Lot", "t"], ["oz", "OZ", "Item", "t"], ["kurztext", "Kurztext", "Short text", "t"], ["einheit", "Einheit", "Unit", "t"],
-        ["menge", "LV-Menge", "BoQ quantity", "q"], ["sollMenge", "Soll-Menge bis Stichtag (Basisplan)", "Planned quantity to date (baseline)", "q"],
-        ["istMenge", "Menge bis Stichtag", "Quantity to date", "q"], ["prozent", "%", "%", "p"],
-        ["ep", "EP", "Unit price", "m"], ["betrag", "Betrag bis Stichtag", "Amount to date", "m"], ["quelle", "Preisquelle", "Price source", "t"]]),
-}
 QUELLEN = {"lvstudio": ["LV-Studio (Auftrag)", "LV-Studio (award)"], "ifc": ["IFC-Kostenplan", "IFC cost schedule"],
            "position": ["Preistabelle (Position)", "Price table (item)"], "gewerk": ["Kennwert Gewerk", "Benchmark trade"],
            "kg": ["Kennwert KG", "Benchmark cost group"], "": ["ohne Preis", "no price"]}
@@ -78,7 +43,10 @@ def kosten_aus(daten: dict) -> dict:
 
 
 def tabellen(kosten: dict, sprache: str = "de") -> dict:
-    """{name: (dateiname, kopf, zeilen)} with the values formatted as in app/kosten.js."""
+    """{name: (dateiname, kopf, zeilen)} with the columns of the file and the values formatted as in app/kosten.js."""
+    if not isinstance(kosten.get("tabellen"), dict) or not kosten["tabellen"]:
+        raise ValueError("Die Kostenauswertung enthält die Spalten der Tabellen nicht (Datei einer älteren Version). Bitte in "
+                         "Bauablauf-Studio das Projekt neu speichern oder „Plan + Kosten (JSON)“ neu herunterladen.")
     en = 1 if sprache == "en" else 0
 
     def zahl(x, n):
@@ -99,6 +67,8 @@ def tabellen(kosten: dict, sprache: str = "de") -> dict:
             return zahl(wert, 3)
         if art in ("p",):
             return zahl(wert, 1)
+        if art == "r":
+            return zahl(wert, 3)
         if art == "d":
             return datum(wert)
         if feld == "quelle":
@@ -106,9 +76,10 @@ def tabellen(kosten: dict, sprache: str = "de") -> dict:
         return "" if wert is None else str(wert)
 
     out = {}
-    for name, (datei, spalten) in TABELLEN.items():
-        out[name] = (datei, [s[1 + en] for s in spalten],
-                     [[zelle(r.get(f), a, f) for f, _, _, a in spalten] for r in kosten.get(name, [])])
+    for name, tabelle in kosten["tabellen"].items():
+        spalten = tabelle["spalten"]
+        out[name] = (tabelle["datei"], [s["titel"]["en" if en else "de"] for s in spalten],
+                     [[zelle(r.get(s["schluessel"]), s["art"], s["schluessel"]) for s in spalten] for r in kosten.get(name, [])])
     return out
 
 
@@ -150,13 +121,14 @@ def schreiben(datei: str | Path, ordner: str | Path, sprache: str = "de", ifc: s
     """Write the eight CSV files; returns {"dateien": [...], "meldungen": [...], "stichtag", "summen"}."""
     daten = json.loads(Path(datei).read_text(encoding="utf-8-sig"))
     kosten = kosten_aus(daten)
+    fertig = tabellen(kosten, sprache)  # first: a file without the columns must not leave an empty folder behind
     ordner = Path(ordner)
     ordner.mkdir(parents=True, exist_ok=True)
     praefix = (daten.get("modell") or {}).get("ifc", "") or ""
     praefix = Path(praefix).stem + "_" if praefix else ""
     dateien = []
-    for name, (dateiname, kopf, zeilen) in tabellen(kosten, sprache).items():
-        p = ordner / f"{praefix}{dateiname}.csv"
+    for name, (dateiname, kopf, zeilen) in fertig.items():
+        p = ordner / f"{praefix}{Path(dateiname).name}.csv"  # the name comes from the file: never leave the folder
         p.write_bytes(csv_text(kopf, zeilen).encode("utf-8"))
         dateien.append(str(p))
     meldungen = ifc_pruefen(ifc, daten, kosten) if ifc else []

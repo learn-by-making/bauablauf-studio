@@ -1,4 +1,4 @@
-// Realistic durations of the sketch (T7): fit-out rates as the Ziegelhof demo's termine.py, default drying gaps,
+// Realistic durations of the sketch: fit-out rates as the Ziegelhof demo's termine.py, default drying gaps,
 // commissioning and defects as Zusatzvorgänge, the lift after the roof, the foundations after the excavation.
 //   node --test tests/*.test.mjs
 import { test } from "node:test";
