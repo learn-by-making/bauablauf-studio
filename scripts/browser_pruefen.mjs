@@ -173,6 +173,29 @@ await mit("taktplan", "schritt=takt", async (p) => {
   await p.setViewportSize({ width: 1600, height: 950 }); await p.waitForTimeout(300);
   pruefe("taktplan: „Konflikte rot“ gilt auch hier", ohne === 0 && ((await p.locator(".tk-warn").count()) > 0) === (await p.evaluate(() => bauablauf.konflikte.some((k) => k.art === "ort" && k.schwere === "warnung"))));
 });
+// Gewerkefolge: a rule over storeys (Darüber) is shown under its predecessor, can be deleted and added back with
+// „+ Regel“; adding the same rule again is refused with a reason
+await mit("regeln", "schritt=takt", async (p) => {
+  const zeile = () => p.locator(".rg-tabelle tbody tr", { has: p.locator(".rg-hoch") });
+  const vorher = await zeile().count();
+  pruefe("regeln: die Regel über Geschosse steht in der Tabelle, mit „Geschosse darüber“ unter dem Vorgänger", vorher === 1
+    && /2/.test(await zeile().first().locator(".rg-hoch").textContent()), `${vorher} Zeilen`);
+  await zeile().first().locator(".rg-weg").click(); await p.waitForTimeout(300);
+  const weg = await p.evaluate(() => !bauablauf.regeln().regeln["Fassade und Fenster"].some((r) => r.darueber));
+  await p.selectOption(".rg-neu-vor", "Rohbau Decken"); await p.selectOption(".rg-neu-nach", "Fassade und Fenster");
+  await p.fill(".rg-neu-darueber", "2"); await p.click(".rg-hinzu"); await p.waitForTimeout(300);
+  const zurueck = await p.evaluate(() => bauablauf.regeln().regeln["Fassade und Fenster"].filter((r) => r.darueber === 2).length);
+  pruefe("regeln: gelöscht und mit „+ Regel“, Darüber 2, wieder angelegt", weg && zurueck === 1, `gelöscht ${weg}, wieder ${zurueck}`);
+  await p.selectOption(".rg-neu-vor", "Rohbau Decken"); await p.selectOption(".rg-neu-nach", "Fassade und Fenster");
+  await p.fill(".rg-neu-darueber", "2"); await p.click(".rg-hinzu"); await p.waitForTimeout(300);
+  const meldung = await p.locator(".rg-meldung").textContent();
+  pruefe("regeln: dieselbe Regel noch einmal: abgelehnt, mit Grund", /gibt es schon|exists already/.test(meldung)
+    && (await p.evaluate(() => bauablauf.regeln().regeln["Fassade und Fenster"].filter((r) => r.darueber === 2).length)) === 1, meldung);
+  // a refused edit in a row: the row shows again what the core holds (Darüber 0 would double the same-spot rule)
+  await zeile().first().locator(".rg-darueber").fill("0"); await zeile().first().locator(".rg-darueber").dispatchEvent("change"); await p.waitForTimeout(300);
+  const wert = await zeile().first().locator(".rg-darueber").inputValue(), grund = await p.locator(".rg-meldung").textContent();
+  pruefe("regeln: eine abgelehnte Änderung in der Zeile zeigt wieder den Wert des Kerns", wert === "2" && /gibt es schon|exists already/.test(grund), `Feld ${wert}, ${grund}`);
+});
 await mit("standard", "schritt=kosten", async (p) =>
   pruefe("standard: #schritt=kosten", (await p.locator(`${STATIONEN}.an`).getAttribute("data-s")) === "kosten"));
 // ein alter Hash und ein alter Eintrag im Browser schaden nicht
@@ -559,7 +582,7 @@ for (const skin of SKINS.slice(1)) for (const [s, extra] of ZUSTAENDE) {
 
 // Die eigenen Tokens von Bauablauf-Studio (Datenfarben, Bühne, Balken, Soll-Ist, Papier …) haben in jedem Skin denselben
 // berechneten Wert wie in Standard, je Thema (berechnet: auch ein über var() abgeleiteter Wert zählt)
-const EIGENE = /^--(viewer|status|akzent-daten|aktiv|linie-gewaehlt|warn|balken|basis|wochenende|feiertag|balken-fortschritt|papier|s[1-6]|ohne-abschnitt|ist-.+)$/;
+const EIGENE = /^--(viewer|status|akzent-daten|aktiv|linie-gewaehlt|schnittlinie|warn-auf-auswahl|warn|balken|basis|wochenende|feiertag|balken-fortschritt|papier|s[1-6]|ohne-abschnitt|ist-.+)$/;
 const eigeneWerte = (p) => p.evaluate((quelle) => {
   const re = new RegExp(quelle), namen = new Set();
   for (const blatt of document.styleSheets) for (const r of blatt.cssRules) if (r.selectorText === ":root") for (const n of r.style) if (re.test(n)) namen.add(n);
@@ -799,6 +822,10 @@ await mit("löschen", "schritt=abschnitte", async (p) => {
   const mitte = box.width / 2, aussen = neu.filter((x) => Math.abs(x - mitte) > Math.abs(xKlick - mitte) + 3);
   const ziel = aussen.reduce((a, b) => (a === null || Math.abs(b - xKlick) < Math.abs(a - xKlick) ? b : a), null);
   pruefe("löschen: der obere Strich liegt neben der Klickstelle", ziel !== null && Math.abs(ziel - xKlick) > 8, `Klick ${xKlick} px, Striche ${neu.map(Math.round).join(",")}`);
+  // im Zeichenmodus hat die Schnittlinie ihre eigene Farbe (--schnittlinie), nicht die Datenfarbe wie der erste Abschnitt
+  const linienFarbe = await p.evaluate(() => ({ ist: bauablauf.dienste.ansicht3d.linienFarbe,
+    soll: getComputedStyle(document.documentElement).getPropertyValue("--schnittlinie").trim().toLowerCase() }));
+  pruefe("zeichnen: die Schnittlinie hat ihre eigene Farbe (--schnittlinie)", linienFarbe.ist === linienFarbe.soll, JSON.stringify(linienFarbe));
   await p.mouse.click(box.x + ziel, box.y + zeile, { button: "right" }); await p.waitForTimeout(300);
   pruefe("löschen: Rechtsklick auf die Linie im Bild löscht sie", (await p.evaluate(RASTER)) === vorher, `Klick ${xKlick} px, Strich ${Math.round(ziel)} px`);
   // Klick wählt (hervorgehoben, Knopf frei), Entf löscht; Knopf „Linie löschen“ ebenso; Ziehen verschiebt
@@ -946,6 +973,11 @@ await mit("navigieren", "schritt=abschnitte", async (p) => {
     else if (n) { await p.keyboard.press("Control+z"); await p.waitForTimeout(300); }
   }
   const daneben = neu ? Math.abs(+neu.split("|")[1] - f.x) : NaN;
+  // Ziegelhof: Baugrube und Verfüllung lagen über dem Boden des Untergeschosses; im Zeichenmodus sind sie (Erdbau)
+  // ausgeblendet, der Boden ist zu sehen, und ein Klick landet dort, wo man ihn sieht (die Prüfung darunter misst es)
+  const mitErdbau = (await p.evaluate(() => bauablauf.dienste.ansicht3d.erdbau.size)) > 0;
+  pruefe("navigieren: mit Erdbau im Modell ist der Boden nach dem Drehen trotzdem zu sehen (Erdbau ausgeblendet)",
+    !mitErdbau || sichtbar.length > 0, mitErdbau ? `${sichtbar.length} Stellen mit sichtbarem Boden` : "kein Erdbau im Modell");
   pruefe("navigieren: nach dem Drehen liegt die neue Linie auf dem geklickten Bodenpunkt (0,5 m)", neu && daneben <= 0.5,
     `Linie ${neu}, Boden x ${f?.x.toFixed(2)} z ${f?.z.toFixed(2)}, ${daneben.toFixed(2)} m daneben`);
   // der Bodenpunkt liegt auf der Höhe des Geschosses; sichtbar ist dort oft der Bodenbelag darüber (Demos: 0,075 m),
@@ -970,6 +1002,155 @@ await mit("navigieren", "schritt=abschnitte", async (p) => {
   await p.click(".baustein-ansicht .b3d-fertig"); await p.waitForTimeout(300);
   pruefe("navigieren: „Fertig“ kehrt zur Ansicht von vorher zurück", (await p.evaluate(() => bauablauf.dienste.ansicht3d.ansicht)) === "gesamt");
 });
+
+// Erdbau (Baugrube, Verfüllung; aus der Einordnung) ist im Zeichenmodus ausgeblendet, beim Verlassen wieder wie vorher
+await mit("erdbau", "schritt=abschnitte", async (p) => {
+  const sichtbar = () => p.evaluate(() => bauablauf.dienste.ansicht3d.sichtbar().sort().join(","));
+  const erdbau = await p.evaluate(() => [...bauablauf.dienste.ansicht3d.erdbau]);
+  // Zeichnen setzt den Stichtag ans Ende; vorher dorthin, damit nur der Zeichenmodus die Sichtbarkeit ändern kann
+  await p.evaluate(() => bauablauf.setzeZeit(bauablauf.plan.arbeitstage)); await p.waitForTimeout(400);
+  const vorher = await sichtbar();
+  await p.click(".pn-zeichnen"); await p.waitForTimeout(400);
+  const beim = (await sichtbar()).split(",");
+  pruefe("erdbau: im Zeichenmodus ausgeblendet", erdbau.every((id) => !beim.includes(id)), `${erdbau.length} Bauteile Erdbau`);
+  await p.click(".baustein-ansicht .b3d-fertig"); await p.waitForTimeout(400);
+  const nachher = await sichtbar();
+  pruefe("erdbau: nach dem Verlassen ist sichtbar, was vorher sichtbar war", vorher.length > 0 && nachher === vorher,
+    `${vorher.split(",").length} vorher, ${nachher.split(",").length} nachher, Erdbau vorher ${erdbau.filter((id) => vorher.split(",").includes(id)).length} von ${erdbau.length} zu sehen`);
+});
+
+// Auswahl aufheben: ein Klick neben die Gebäude hebt sie auf (setzt keine Linie, der Zeichenmodus bleibt); Esc mit
+// Auswahl hebt nur die Auswahl auf, Esc ohne Auswahl ist „Fertig“
+await mit("abwählen", "schritt=abschnitte", async (p) => {
+  await p.click(".pn-zeichnen"); await p.waitForTimeout(400);
+  const box = await p.locator(".baustein-ansicht canvas").first().boundingBox();
+  const knopf = p.locator(".baustein-ansicht .b3d-loeschen");
+  const aktiv = () => p.evaluate(() => bauablauf.dienste.zeichnen.aktiv);
+  const gesetzt = await linieSetzen(p, box, [0.45, 0.55, 0.35, 0.65]);
+  const [x, y] = gesetzt ? await aufLinie(p, gesetzt.punkt, gesetzt.linie) : [box.x, box.y];
+  const waehlen = async () => { await p.mouse.click(x, y); await p.waitForTimeout(300); return knopf.isEnabled(); };
+  // neben den Gebäuden: eine Stelle am Rand des Bildes, an der kein Boden eines Gebäudes liegt
+  let neben = null;
+  for (const [fx, fy] of [[0.03, 0.9], [0.97, 0.9], [0.03, 0.5], [0.97, 0.5], [0.5, 0.95]]) {
+    const q = [box.x + box.width * fx, box.y + box.height * fy];
+    if (!(await p.evaluate(([a, b]) => bauablauf.dienste.ansicht3d.bodenpunktBei(a, b), q))) { neben = q; break; }
+  }
+  const mitLinie = await p.evaluate(RASTER);
+  const gewaehlt1 = await waehlen();
+  if (neben) { await p.mouse.click(...neben); await p.waitForTimeout(300); }
+  pruefe("abwählen: ein Klick neben die Gebäude hebt die Auswahl auf, setzt nichts, der Zeichenmodus bleibt",
+    gesetzt && neben && gewaehlt1 && await knopf.isDisabled() && (await p.evaluate(RASTER)) === mitLinie && await aktiv(), JSON.stringify({ neben, gewaehlt1 }));
+  const gewaehlt2 = await waehlen();
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  pruefe("abwählen: Esc mit gewählter Linie hebt nur die Auswahl auf, der Zeichenmodus bleibt", gewaehlt2 && await knopf.isDisabled() && await aktiv()
+    && (await p.evaluate(RASTER)) === mitLinie);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  pruefe("abwählen: Esc ohne Auswahl ist „Fertig“", !(await aktiv()) && (await p.evaluate(RASTER)) === mitLinie);
+});
+
+// Die Zeichenleiste ist eine Zeile: Knöpfe und Rückmeldung nebeneinander, der Hinweistext hinter „?“ (Klick, Zeigen
+// oder Tastatur öffnet ihn); jeder Knopf von vorher bleibt erreichbar
+await mit("zeichenleiste", "schritt=abschnitte", async (p) => {
+  await p.click(".pn-zeichnen"); await p.waitForTimeout(400);
+  const leiste = p.locator(".baustein-ansicht .b3d-zeichnen");
+  const zeile = await leiste.evaluate((l) => {
+    const kinder = [...l.children].filter((k) => k.offsetParent && getComputedStyle(k).position !== "absolute").map((k) => k.getBoundingClientRect());
+    return { hoch: Math.round(l.getBoundingClientRect().height), oben: kinder.map((r) => Math.round(r.top + r.height / 2)) };
+  });
+  pruefe("zeichenleiste: eine Zeile (alle Teile auf einer Höhe, höchstens 44 px hoch)",
+    zeile.hoch <= 44 && Math.max(...zeile.oben) - Math.min(...zeile.oben) <= 4, JSON.stringify(zeile));
+  const knopf = leiste.locator(".b3d-hilfe-knopf"), hilfe = leiste.locator(".b3d-hilfe");
+  pruefe("zeichenleiste: der Hinweistext ist zu, ein „?“ ist da", (await knopf.count()) === 1 && await knopf.isVisible() && !(await hilfe.isVisible())
+    && (await knopf.getAttribute("aria-expanded")) === "false");
+  await knopf.click(); await p.waitForTimeout(200);
+  const text = (await hilfe.textContent()) || "";
+  pruefe("zeichenleiste: Klick auf „?“ öffnet den Hinweistext (Tasten und Navigieren)", await hilfe.isVisible() && (await knopf.getAttribute("aria-expanded")) === "true"
+    && text.includes("Esc") && text.includes("R") && /Rad|wheel/.test(text), text.slice(0, 80));
+  await knopf.click(); await p.mouse.move(5, 5); await p.waitForTimeout(200);
+  const zuNachKlick = !(await hilfe.isVisible());
+  await knopf.hover(); await p.waitForTimeout(200);
+  const beimZeigen = await hilfe.isVisible();
+  await p.mouse.move(5, 5); await p.waitForTimeout(200);
+  pruefe("zeichenleiste: ein zweiter Klick schließt ihn (Zeiger weg), Zeigen öffnet ihn", zuNachKlick && beimZeigen && !(await hilfe.isVisible()));
+  await knopf.focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  const mitTaste = await hilfe.isVisible();
+  await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  pruefe("zeichenleiste: mit der Tastatur erreichbar (Fokus und Eingabe öffnen und schließen)", mitTaste && !(await hilfe.isVisible()));
+  const da = await Promise.all([".b3d-richtung button[data-r=x]", ".b3d-richtung button[data-r=y]", ".b3d-draufsicht", ".b3d-loeschen", ".b3d-zeichen-info", ".b3d-fertig"]
+    .map(async (s) => [s, await leiste.locator(s).isVisible()]));
+  pruefe("zeichenleiste: Richtung, Draufsicht, Linie löschen, Rückmeldung und Fertig stehen in der Leiste", da.every(([, v]) => v), da.filter(([, v]) => !v).map(([s]) => s).join(" "));
+  // was zu sehen ist, folgt dem Stand: Zeigen öffnet, ein Klick hält offen, der zweite Klick schließt, auch wenn der
+  // Zeiger noch auf „?“ steht, bis er geht
+  const stand = async () => [await hilfe.isVisible(), (await knopf.getAttribute("aria-expanded")) === "true"];
+  await knopf.hover(); await p.waitForTimeout(200);
+  const zeigen = await stand();
+  await knopf.click(); await p.waitForTimeout(200);
+  const nachKlick = await stand();
+  await knopf.click(); await p.waitForTimeout(200);
+  const nachZweitem = await stand();
+  await p.mouse.move(5, 5); await knopf.hover(); await p.waitForTimeout(200);
+  const wiederZeigen = await stand();
+  pruefe("zeichenleiste: aria-expanded ist, was zu sehen ist; der zweite Klick schließt, auch mit dem Zeiger auf „?“",
+    zeigen.join() === "true,true" && nachKlick.join() === "true,true" && nachZweitem.join() === "false,false" && wiederZeigen.join() === "true,true",
+    JSON.stringify({ zeigen, nachKlick, nachZweitem, wiederZeigen }));
+});
+
+/** liegt jeder Teil der Zeichenleiste in ihr, die Leiste und der offene Hinweis in der 3D-Ansicht? → Liste der Überstände */
+const UEBERSTAND = () => {
+  const ansicht = document.querySelector(".baustein-ansicht.b3d, .baustein-ansicht .b3d"), leiste = ansicht.querySelector(".b3d-zeichnen");
+  const innen = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+  const L = leiste.getBoundingClientRect(), V = ansicht.getBoundingClientRect(), raus = [];
+  if (!innen(L, V)) raus.push(`Leiste ${Math.round(L.left)}–${Math.round(L.right)} in ${Math.round(V.left)}–${Math.round(V.right)}`);
+  for (const k of leiste.querySelectorAll(":scope > *, .b3d-zeichen-info, .b3d-hilfe-knopf")) {
+    const r = k.getBoundingClientRect();
+    if (r.width && !innen(r, L)) raus.push(`${k.className || k.tagName} ${Math.round(r.left)}–${Math.round(r.right)}`);
+    if (k.scrollWidth > k.clientWidth + 1 && getComputedStyle(k).overflow !== "visible") raus.push(`${k.className} abgeschnitten`);
+  }
+  const h = leiste.querySelector(".b3d-hilfe");
+  if (h.offsetParent) { const r = h.getBoundingClientRect(); if (!innen(r, V)) raus.push(`Hinweis ${Math.round(r.left)}–${Math.round(r.right)}`); }
+  return raus;
+};
+// Eine schmale 3D-Ansicht (520 px) und die Rückmeldung von zwei Gebäuden: nichts ragt aus der Leiste, die Leiste und
+// der Hinweis hinter „?“ bleiben in der Ansicht (die Rückmeldung bricht um)
+await mit("zeichenleiste schmal", "schritt=abschnitte", async (p) => {
+  await p.click(".pn-zeichnen"); await p.waitForTimeout(400);
+  await p.evaluate(() => {
+    const a = document.querySelector(".baustein-ansicht.b3d, .baustein-ansicht .b3d"); a.style.width = "520px"; a.style.flex = "none";
+    const info = a.querySelector(".b3d-zeichen-info");  // so lang wie mit zwei Gebäuden
+    info.innerHTML = "Haus Nord: 6 Abschnitte, 2,4 Wände/Stützen je Geschoss geschnitten · Haus Süd: 3 Abschnitte, 1,5 Wände/Stützen je Geschoss geschnitten · Bauzeit <b>64 Wochen</b>";
+  });
+  await p.waitForTimeout(300);
+  const breite = await p.evaluate(() => Math.round(document.querySelector(".baustein-ansicht.b3d, .baustein-ansicht .b3d").getBoundingClientRect().width));
+  const zu = await p.evaluate(UEBERSTAND);
+  pruefe("zeichenleiste schmal: jeder Teil in der Leiste, die Leiste in der Ansicht", breite === 520 && zu.length === 0, `${breite} px: ${zu.join("; ")}`);
+  await p.locator(".baustein-ansicht .b3d-hilfe-knopf").click(); await p.waitForTimeout(200);
+  const offen = await p.locator(".baustein-ansicht .b3d-hilfe").isVisible(), zuOffen = await p.evaluate(UEBERSTAND);
+  pruefe("zeichenleiste schmal: der offene Hinweis liegt ganz in der Ansicht", offen && zuOffen.length === 0, zuOffen.join("; "));
+});
+
+// Mit dem Finger: Tippen auf „?“ öffnet den Hinweis, ein zweites Tippen schließt ihn (kein hängendes Zeigen),
+// aria-expanded ist immer, was zu sehen ist
+{
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 }, hasTouch: true });
+  await ctx.addInitScript(TIPPS_AUS);
+  const p = await ctx.newPage();
+  p.on("console", (m) => { if (m.type() === "error") fehler.push(`touch: ${m.text()}`); });
+  p.on("pageerror", (e) => fehler.push(`touch: ${e.message}`));
+  p.setDefaultTimeout(5000);
+  try {
+    await p.goto(pathToFileURL(html).href + "#schritt=abschnitte"); await p.waitForTimeout(1200);
+    await p.locator(".pn-zeichnen").tap(); await p.waitForTimeout(400);
+    const knopf = p.locator(".baustein-ansicht .b3d-hilfe-knopf"), hilfe = p.locator(".baustein-ansicht .b3d-hilfe");
+    const stand = async () => [await hilfe.isVisible(), (await knopf.getAttribute("aria-expanded")) === "true"];
+    await knopf.tap(); await p.waitForTimeout(300);
+    const eins = await stand();
+    await knopf.tap(); await p.waitForTimeout(300);
+    const zwei = await stand();
+    pruefe("zeichenleiste touch: Tippen öffnet den Hinweis, ein zweites Tippen schließt ihn, aria-expanded folgt",
+      eins.join() === "true,true" && zwei.join() === "false,false", JSON.stringify({ eins, zwei }));
+  } catch (e) { pruefe("zeichenleiste touch: abgebrochen", false, e.message.split("\n")[0]); }
+  await ctx.close();
+}
 
 // Tipps: Fenster beim ersten Besuch, Blase beim Zeigen (in jedem Layout), Einstellungen, Anleitung
 const schalter = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("bauablauf-studio:tipps") || "{}"));

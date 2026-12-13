@@ -81,7 +81,7 @@ const ausnahme = (selektor, eigenschaft) => AUSNAHMEN.some((a) => selektor.inclu
 // Bauablauf-Studio's own tokens: the 3D stage, the bars, calendar, trade/status and data colours, Soll-Ist, paper.
 // They stay the same in every skin; --viewer only when it clashes visibly with a skin (then in EIGENE_AUSNAHMEN).
 // The browser check compares their computed values in all four skins.
-const EIGENE = /^--(viewer|status|akzent-daten|aktiv|linie-gewaehlt|warn|balken|basis|wochenende|feiertag|balken-fortschritt|papier|s[1-6]|ohne-abschnitt|ist-.+)$/;
+const EIGENE = /^--(viewer|status|akzent-daten|aktiv|linie-gewaehlt|schnittlinie|warn-auf-auswahl|warn|balken|basis|wochenende|feiertag|balken-fortschritt|papier|s[1-6]|ohne-abschnitt|ist-.+)$/;
 const EIGENE_AUSNAHMEN = [
   // { skin: "…", token: "--viewer", grund: "…" },
 ];
@@ -242,6 +242,9 @@ function tagUndNacht(skin) {
     // the accent as text on window and field (and window-coloured text on the accent), the frame's texts and symbols
     for (const [vorne, hinten] of [["--accent", "--panel"], ["--accent", "--field"], ["--frame-muted", "--frame"], ["--frame-text", "--frame"]])
       assert.ok(kontrast(w(vorne), w(hinten)) >= 4.5, `${skin} ${name}: ${vorne} on ${hinten} ${kontrast(w(vorne), w(hinten)).toFixed(2)}`);
+    // a box in the frame colour on a window (the logo preview in the settings) stands out at least as in Standard at night
+    const kasten = kontrast(w("--frame"), w("--panel")), standardKasten = kontrast(STANDARD.nacht.get("--frame"), STANDARD.nacht.get("--panel"));
+    assert.ok(kasten >= standardKasten, `${skin} ${name}: --frame box on --panel ${kasten.toFixed(3)} (Standard at night ${standardKasten.toFixed(3)})`);
   }
   // font, corners and shapes as by day
   for (const k of ["--font-ui", "--font-mono", "--radius", "--radius-panel"]) assert.ok(!nacht.has(k), `${skin}: ${k} only by day`);
@@ -268,13 +271,45 @@ test("System MS: frame #202020, corners 4 / 4 / 6, its system font, selection #c
   assert.ok(tag.has("--leiste-balken") && tag.get("--ordner"), "an accent bar on the active rail symbol, the folder filled");
 });
 
-test("Architekt: frame #141414, all square, IBM Plex Sans Condensed and Mono, windows with a #222 line, head #ececea, selection #e4e4e2 with a black bar; day and night", () => {
+/** a token as it holds in a skin by day or at night (skin night > skin day > Standard night > Standard day) */
+const wertIn = (skin, nacht) => {
+  const tag = skin === "standard" ? new Map() : block(skin), n = skin === "standard" ? new Map() : block(skin, true);
+  return (k) => (nacht ? n.get(k) ?? tag.get(k) ?? STANDARD.nacht.get(k) ?? STANDARD.tag.get(k) : tag.get(k) ?? STANDARD.tag.get(k));
+};
+// how much the selection stood out from window, head and title row before a night value was changed (0.2.1, measured
+// on the skins as they were): a skin may make the selection more distinct, never less
+const AUSWAHL_MINDESTENS = {
+  standard: { tag: [1.289, 1.126, 1.19], nacht: [1.651, 1.431, 1.514] },
+  "system-os": { tag: [1.263, 1.17, 1.21], nacht: [1.644, 1.501, 1.501] },
+  "system-ms": { tag: [1.269, 1.269, 1.215], nacht: [1.565, 1.483, 1.443] },
+  architekt: { tag: [1.23, 1.076, 1.156], nacht: [1.432, 1.262, 1.33] },
+};
+
+test("the selection: red (critical) text on a selected row readable in every skin, by day and at night; the selection as distinct from window, head and title row as before", () => {
+  assert.ok(EIGENE.test("--warn-auf-auswahl"), "an own token: the same in every skin");
+  assert.match(STIL, /\.tp-sel\.tp-krit \.tp-name[^{]*\{color:var\(--warn-auf-auswahl\)/, "critical names on a selected row read the token");
+  for (const skin of SKINS) for (const nacht of [false, true]) {
+    const w = wertIn(skin, nacht), name = `${skin} ${nacht ? "night" : "day"}`;
+    const rot = kontrast(w("--warn-auf-auswahl"), w("--sel"));
+    assert.ok(rot >= 4.5, `${name}: --warn-auf-auswahl on --sel ${rot.toFixed(2)}`);
+    ["--panel", "--panel-head", "--title-row"].forEach((grund, i) => {
+      const k = kontrast(w("--sel"), w(grund)), mindestens = AUSWAHL_MINDESTENS[skin][nacht ? "nacht" : "tag"][i];
+      assert.ok(k >= mindestens - 0.001, `${name}: --sel on ${grund} ${k.toFixed(3)} (before ${mindestens})`);
+    });
+  }
+});
+
+test("Architekt: frame #141414, all square, IBM Plex Sans Condensed and Mono, windows with a grey #878787 line, head #ececea, selection #e4e4e2 with a black bar; day and night", () => {
   const { tag, nacht } = tagUndNacht("architekt");
   assert.equal(tag.get("--frame"), "#141414");
   assert.deepEqual([tag.get("--radius"), tag.get("--radius-panel")], ["0px", "0px"]);
   assert.match(tag.get("--font-ui"), /^"IBM Plex Sans Condensed"/);
   assert.match(tag.get("--font-mono"), /^"IBM Plex Mono"/);
-  assert.deepEqual([tag.get("--line"), tag.get("--panel-head"), tag.get("--sel"), tag.get("--auswahl-balken")], ["#222222", "#ececea", "#e4e4e2", "#111111"]);
+  assert.deepEqual([tag.get("--line"), tag.get("--panel-head"), tag.get("--sel"), tag.get("--auswahl-balken")], ["#878787", "#ececea", "#e4e4e2", "#111111"]);
+  // the window line by day: light (a 1 px line, where the template draws 0.5 px #222) but still a visible edge,
+  // at least 3:1 on the ground, the window and its head (WCAG 1.4.11, non-text contrast)
+  for (const grund of ["--app-bg", "--panel", "--panel-head"])
+    assert.ok(kontrast(tag.get("--line"), tag.get(grund)) >= 3, `day: --line on ${grund} ${kontrast(tag.get("--line"), tag.get(grund)).toFixed(2)}`);
   assert.equal(tag.get("--shadow-float"), "6px 6px 0 rgba(0,0,0,.12), 0 10px 30px rgba(0,0,0,.14)", "the hard offset shadow");
   assert.ok(leuchte(nacht.get("--panel")) < 0.02 && leuchte(nacht.get("--line")) > 0.2, "night: almost black with light hairlines");
   assert.ok(leuchte(nacht.get("--auswahl-balken")) > 0.5 && leuchte(nacht.get("--sel")) < 0.1, "night: a dark grey selection with a light bar");
@@ -282,6 +317,38 @@ test("Architekt: frame #141414, all square, IBM Plex Sans Condensed and Mono, wi
   assert.ok(regel(".fenster-kopf > b").deklarationen.some(([k, w]) => k === "text-transform" && w === "uppercase"), "window title in mono capitals");
   assert.ok(regel(".sd-status").deklarationen.some(([k, w]) => k === "font-family" && w === "var(--font-mono)"), "status bar in mono");
   assert.ok(regel("td.n").deklarationen.some(([k, w]) => k === "font-family" && w === "var(--font-mono)"), "numbers in mono");
+});
+
+/** CIELAB (D65) of #rrggbb, for the colour distance ΔE (CIE 1976) */
+const lab = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883].map(f);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+const deltaE = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+
+test("the dashed outline of an editable cell on a selected row is visible: at least 3:1 on --sel in every skin, by day and at night", () => {
+  const stil = regeln(STIL).find((r) => r.selektor === ".tp-sel .tp-edit:hover");
+  const linie = stil.deklarationen.find(([k]) => k === "outline")[1].match(/var\((--[\w-]+)\)/)[1];
+  for (const skin of ["", "system-os", "system-ms", "architekt"]) {
+    const tag = skin ? block(skin) : new Map(), nacht = skin ? block(skin, true) : new Map();
+    const wert = { day: (k) => tag.get(k) ?? STANDARD.tag.get(k), night: (k) => nacht.get(k) ?? tag.get(k) ?? STANDARD.nacht.get(k) ?? STANDARD.tag.get(k) };
+    for (const [name, w] of Object.entries(wert))
+      assert.ok(kontrast(w(linie), w("--sel")) >= 3, `${skin || "standard"} ${name}: ${linie} on --sel ${kontrast(w(linie), w("--sel")).toFixed(2)}`);
+  }
+});
+
+test("the cut line of the drawing view has its own colour: one value by day and at night, in every skin, far from the six section colours and the picked line's red", () => {
+  const linie = STANDARD.tag.get("--schnittlinie");
+  assert.match(linie || "", /^#[0-9a-f]{6}$/i, "--schnittlinie set in :root");
+  assert.ok(!STANDARD.nacht.has("--schnittlinie"), "the same at night");
+  assert.ok(EIGENE.test("--schnittlinie"), "an own token: no skin sets it");
+  const gegen = [...["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--warn"].flatMap((k) => [STANDARD.tag.get(k), STANDARD.nacht.get(k) ?? STANDARD.tag.get(k)])];
+  const naechste = Math.min(...gegen.map((f) => deltaE(linie, f)));
+  assert.ok(naechste >= 60, `ΔE to the nearest section colour or the red ${naechste.toFixed(1)}`);
+  for (const buehne of [STANDARD.tag.get("--viewer"), STANDARD.nacht.get("--viewer")])
+    assert.ok(kontrast(linie, buehne) >= 2.5, `on the stage ${buehne}: ${kontrast(linie, buehne).toFixed(2)}`);
 });
 
 test("system fonts are only named, never shipped: the app's vendor folder holds three.js, Inter and IBM Plex", async () => {

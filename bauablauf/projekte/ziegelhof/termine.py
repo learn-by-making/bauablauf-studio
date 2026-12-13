@@ -50,16 +50,15 @@ GRUPPEN = {
 
 TGA_GEWERKE = ("Heizung", "Sanitär", "Lüftung", "Elektro", "Aufzug")
 # A trade that is a work step of bauablauf/gewerke.py takes its group from there. The demo's own trades (named
-# after the Lose of its LV) keep theirs, and so do three steps the demo groups otherwise than the app derives
-# (gewerke.py: Dachabdichtung and Klempner Rohbau, Aufzug Hülle).
+# after the Lose of its LV) keep theirs.
 GEWERKGRUPPEN = {
     "Baustelle": "Baustelle", "Gerüst": "Baustelle", "Reinigung": "Baustelle",
     "Betonarbeiten": "Rohbau", "Mauerarbeiten": "Rohbau", "Abdichtung": "Rohbau",
-    "Dachabdichtung": "Hülle", "Klempner": "Hülle", "Fenster": "Hülle", "WDVS": "Hülle",
+    "Fenster": "Hülle", "WDVS": "Hülle",
     "Putz": "Innenausbau", "Tischler": "Innenausbau", "Metallbau": "Innenausbau",
-    "Heizung": "TGA", "Sanitär": "TGA", "Elektro": "TGA", "Aufzug": "TGA",
-    **{g: STUFE[g].gruppe for g in ("Erdarbeiten", "Sonnenschutz", "Trockenbau", "Estrich", "Fliesen", "Betonwerkstein",
-                                    "Bodenbelag", "Maler", "Lüftung")},
+    "Heizung": "TGA", "Sanitär": "TGA", "Elektro": "TGA",
+    **{g: STUFE[g].gruppe for g in ("Erdarbeiten", "Dachabdichtung", "Klempner", "Sonnenschutz", "Aufzug", "Trockenbau",
+                                    "Estrich", "Fliesen", "Betonwerkstein", "Bodenbelag", "Maler", "Lüftung")},
 }
 
 # OZ → task that earns the position's value (see the module docstring). The scaffold is billed in three

@@ -424,4 +424,5 @@ def zeile_ohne_regel(art: dict) -> dict:
 
 def stufen_json() -> list[dict]:
     """The ordered work steps with their predecessors and colour, for the analysis JSON."""
-    return [{"name": s.name, "nach": list(s.nach), "farbe": s.farbe, **({} if s.gewerk else {"neu": True})} for s in gewerke.STUFEN]
+    return [{"name": s.name, "nach": list(s.nach), **({"darueber": dict(s.darueber)} if s.darueber else {}), "farbe": s.farbe,
+             **({} if s.gewerk else {"neu": True})} for s in gewerke.STUFEN]

@@ -31,7 +31,7 @@ export function themaLesen() {
   } catch { return "hell"; }
 }
 /** setzt und merkt hell/dunkel; die Komponenten zeichnen ihre Flächen neu (Ereignis „thema“) */
-export function themaSetzen(kern, thema) {
+function themaSetzen(kern, thema) {
   document.documentElement.dataset.theme = thema;
   try { localStorage.setItem(THEMA, thema); } catch { /* private mode */ }
   kern.melde("thema", thema);

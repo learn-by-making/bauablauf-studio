@@ -250,7 +250,7 @@ export function feldSpalte(f) {
 }
 
 /** A typed value of an own field from text; "" → null; throws when it does not fit the type. */
-export function feldWertLesen(f, text, u) {
+function feldWertLesen(f, text, u) {
   const s = String(text ?? "").trim();
   if (s === "") return null;
   if (f.typ === "zahl") { const n = zahlLesen(s, u.kern.sprache); if (Number.isNaN(n)) throw new Error(u.t("tab.zahlUnklar", s)); return n; }

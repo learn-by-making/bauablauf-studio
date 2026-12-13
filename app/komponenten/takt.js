@@ -15,7 +15,8 @@ const css = (v) => { const s = getComputedStyle(document.documentElement); retur
 // the trade colour of a work step: the one place in the core (kern.farbeVon, app/gewerkfarben.js), own colours included
 const farbeVon = (kern, g) => kern.farbeVon(g);
 
-/** The trade sequence as a table: predecessor → successor, link type, lag, working or calendar days. */
+/** The trade sequence as a table: predecessor → successor, link type, lag, working or calendar days, storeys above
+ *  (Geschosse darüber: 0 = the same spot). */
 export function montiereRegeln(wurzel, kern) {
   const t = kern.t;
   wurzel.classList.add("rg");
@@ -26,15 +27,17 @@ export function montiereRegeln(wurzel, kern) {
     const zeilen = gewerke.flatMap((g) => regeln[g].map((r, i) => ({ g, i, r })));
     const typen = kern.LINK_TYPEN.map((x) => `<option value="${x}">${t("tp.typ." + x)}</option>`).join("");
     wurzel.innerHTML = `<p class="pn-hinweis">${t("rg.hinweis")}</p>
-      <table class="pn-tabelle rg-tabelle"><thead><tr><th>${t("rg.vor")}</th><th>${t("rg.nach")}</th><th>${t("rg.typ")}</th><th class="n">${t("rg.abstand")}</th><th></th><th></th></tr></thead>
+      <table class="pn-tabelle rg-tabelle"><thead><tr><th>${t("rg.vor")}</th><th>${t("rg.nach")}</th><th>${t("rg.typ")}</th><th class="n">${t("rg.abstand")}</th><th></th><th class="n" title="${esc(t("rg.darueberTitel"))}">${t("rg.darueber")}</th><th></th></tr></thead>
       <tbody>${zeilen.map(({ g, i, r }) => `<tr class="${geaendert.includes(g) ? "rg-eigen" : ""}" data-g="${esc(g)}" data-i="${i}">
-        <td>${esc(r.vor)}</td><td>${esc(g)}</td>
+        <td>${esc(r.vor)}${r.darueber ? `<span class="rg-hoch">${esc(t("rg.darueberText", r.darueber))}</span>` : ""}</td><td>${esc(g)}</td>
         <td><select class="rg-typ">${typen}</select></td>
         <td class="n"><input type="number" class="rg-abstand" value="${r.abstand}" step="1"></td>
         <td><select class="rg-einheit"><option value="AT">${t("rg.at")}</option><option value="KT">${t("rg.kt")}</option></select></td>
+        <td class="n"><input type="number" class="rg-darueber" value="${r.darueber || 0}" min="0" step="1" title="${esc(t("rg.darueberTitel"))}"></td>
         <td><button class="pn-weg rg-weg" title="${t("rg.entfernen")}">×</button></td></tr>`).join("")}</tbody></table>
       <div class="rg-neu"><select class="rg-neu-vor">${gewerke.map((g) => `<option>${esc(g)}</option>`).join("")}</select> →
         <select class="rg-neu-nach">${gewerke.map((g) => `<option>${esc(g)}</option>`).join("")}</select>
+        <label title="${esc(t("rg.darueberTitel"))}">${t("rg.darueber")} <input type="number" class="rg-neu-darueber" value="0" min="0" step="1"></label>
         <button class="rg-hinzu">${t("rg.hinzu")}</button></div>
       <div class="pn-knoepfe"><button class="rg-reset" ${geaendert.length ? "" : "disabled"}>${t("rg.reset")}</button></div>
       <p class="rg-meldung pn-status"></p>`;
@@ -43,18 +46,22 @@ export function montiereRegeln(wurzel, kern) {
       tr.querySelector(".rg-typ").value = r.typ; tr.querySelector(".rg-einheit").value = r.einheit;
     });
     const liste = (g) => regeln[g].map((r) => ({ ...r }));
-    const setzen = (g, l) => { try { kern.setzeRegel(g, l); } catch (e) { wurzel.querySelector(".rg-meldung").textContent = e.message; } };
+    // after a change the table is drawn again at once (the plan event skips it while the focus is in the box), so the
+    // row numbers and the lists stay those of the core
+    // a refused change: drawn again from the core too, so the box shows what the core holds, with the reason below
+    const setzen = (g, l) => { try { kern.setzeRegel(g, l); zeichnen(); } catch (e) { zeichnen(); wurzel.querySelector(".rg-meldung").textContent = e.message; } };
     wurzel.querySelectorAll("tbody tr").forEach((tr) => {
       const g = tr.dataset.g, i = +tr.dataset.i;
       const aendern = () => { const l = liste(g); l[i] = { ...l[i], typ: tr.querySelector(".rg-typ").value, abstand: +tr.querySelector(".rg-abstand").value || 0,
-        einheit: tr.querySelector(".rg-einheit").value }; setzen(g, l); };
+        einheit: tr.querySelector(".rg-einheit").value, darueber: Math.max(0, +tr.querySelector(".rg-darueber").value || 0) }; setzen(g, l); };
       tr.querySelectorAll("select,input").forEach((x) => { x.onchange = aendern; });
       tr.querySelector(".rg-weg").onclick = () => setzen(g, liste(g).filter((_, j) => j !== i));
     });
     wurzel.querySelector(".rg-hinzu").onclick = () => {
       const vor = wurzel.querySelector(".rg-neu-vor").value, nach = wurzel.querySelector(".rg-neu-nach").value;
-      if (liste(nach).some((r) => r.vor === vor)) return;
-      setzen(nach, [...liste(nach), { vor, typ: "EA", abstand: 0, einheit: "AT" }]);
+      const darueber = Math.max(0, Math.round(+wurzel.querySelector(".rg-neu-darueber").value || 0));
+      // a rule that exists already is refused by the core with a reason (setzen shows it)
+      setzen(nach, [...liste(nach), { vor, typ: "EA", abstand: 0, einheit: "AT", ...(darueber ? { darueber } : {}) }]);
     };
     wurzel.querySelector(".rg-reset").onclick = () => kern.regelnZuruecksetzen();
   };

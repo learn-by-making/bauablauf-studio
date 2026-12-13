@@ -3,7 +3,7 @@
 The one source of numbers for every module of this demo: grid, storeys, rooms,
 windows, doors, built-in furniture, acoustic panels, and the element catalogue
 (Vergabeeinheit after VOB/C, elements, cost groups after DIN 276:2018-12, unit).
-Agreed at gate 1 on 2026-11-23. Change a number here, never in a module.
+Agreed on 2026-11-23. Change a number here, never in a module.
 
 Rule for the level of detail: everything that one trade builds in one step is one
 element, and every element belongs to one LV position and one cost group.

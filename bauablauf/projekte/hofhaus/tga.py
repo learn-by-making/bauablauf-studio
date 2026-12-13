@@ -112,7 +112,7 @@ def hoehen(g: int) -> dict:
     if g == 0:   # exposed; under the courtyard slab (-0,95) in the plant rooms too
         oben = S.HOF_OK - S.HOF_AUFBAU - S.HOF_DECKE - 0.05
         return {"KT": oben - 0.03, "VL": oben - 0.28, "RL": oben - 0.36, "LK": oben - LK[1] / 2}
-    if not unter_unterzug(g):   # 1. and 2. OG: the runs pass through openings in the beams (gate 3), so
+    if not unter_unterzug(g):   # 1. and 2. OG: the runs pass through openings in the beams, so
         mitte = uk(g) - S.UNTERZUG[1] / 2   # they lie at the beam's mid-height, clear of its top and bottom
         return {"KT": mitte, "VL": mitte, "RL": mitte, "LK": mitte}
     oben = uk(g) - S.UNTERZUG[1] - 0.02
@@ -193,7 +193,7 @@ def _lauf(b, key, name, g, p0, p1, z, profil, system, nur_flur=False):
 
 
 # --- openings in the precast beams -------------------------------------------------------------------
-# Decided 2026-11-26 (gate 3 Kastanienhof): where a run cannot pass below a beam (1. and 2. OG), it passes
+# Decided 2026-11-26: where a run cannot pass below a beam (1. and 2. OG), it passes
 # through an opening in the precast beam. _lauf records those runs; durchbrueche() cuts the openings.
 DURCH_LUFT = 0.05        # ANNAHME: clearance round the run on each side
 _DURCH: list = []

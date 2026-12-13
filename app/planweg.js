@@ -193,7 +193,7 @@ export function istBereinigen(i) {
   if (e.ende) { e.prozent = 100; delete e.rest; }
   return Object.keys(e).length ? e : null;
 }
-export function basisBereinigen(v) {
+function basisBereinigen(v) {
   const out = {};
   for (const [s, b] of Object.entries(v)) if (b && ISO.test(b.start) && ISO.test(b.ende)) out[s] = { start: b.start, ende: b.ende, dauer: Math.max(1, +b.dauer || 1) };
   return out;

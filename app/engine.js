@@ -50,12 +50,16 @@
 // GPL-3.0-or-later, part of bauablauf-4d. All rates are demo assumptions, not norms.
 
 import { STUFEN } from "./gewerke.js";
+const STUFE = Object.fromEntries(STUFEN.map((s) => [s.name, s]));
 
 // The 17 trades of today, from the work steps (app/gewerke.js, written from bauablauf/gewerke.py):
 export const LEISTUNG = Object.fromEntries(STUFEN.filter((s) => s.gewerk)   // output per crew (2–3 people) and working day, by unit (St = pieces)
   .map((s) => [s.name, { ...s.leistung }]));                                // fit-out rates as the Ziegelhof demo's termine.py
 export const NACH = Object.fromEntries(STUFEN.filter((s) => s.gewerk)       // predecessors on the same section and storey
   .map((s) => [s.name, [...(s.nachGewerk ?? s.nach)]]));
+/** predecessors on a storey above (Geschosse darüber), in every Gliederung (by two-digit cost groups without effect):
+ *  {step: {predecessor: n storeys above}} */
+export const DARUEBER = Object.fromEntries(STUFEN.filter((s) => s.darueber).map((s) => [s.name, { ...s.darueber }]));
 
 /**
  * Default gaps of the default order (drying of screed and plaster), per successor and predecessor: finish-start plus
@@ -72,14 +76,14 @@ export const STANDARD_ABSTAENDE = {
 
 // Slab convention: the top of a floor slab lies within this distance of its storey's level
 // (floor finish, falls and rounding of the model; storeys are 2.5 m and more apart).
-export const BODEN_TOLERANZ = 0.6;   // m
+const BODEN_TOLERANZ = 0.6;   // m
 const DECKEN = "Rohbau Decken", WAENDE = "Rohbau Wände und Stützen";
 // Elements cast in place and laid flat are built section by section (szenario.deckenTeilen, default on): their catalogue
 // types, or without a catalogue the IFC classes of these trades. Precast panels are set in one piece: filed by their centre.
 export const TEILBAR = new Set(["beton.decke", "beton.dach", "beton.bodenplatte", "beton.fundament"]);
 const TEILBAR_OHNE_KATALOG = { klassen: new Set(["IfcSlab", "IfcFooting"]), gewerke: new Set([DECKEN, "Gründung"]) };
 /** a share below this part of an element's plan area goes to its neighbouring share */
-export const TEIL_MINDESTENS = 0.1;
+const TEIL_MINDESTENS = 0.1;
 
 /**
  * Tasks without elements that every plan gets unless switched off (demo assumptions).
@@ -130,14 +134,21 @@ export function gliederungVon(analyse, wahl) {
 export const veKurz = (ve) => String(ve || "").replace(/^DIN\s+[\d,\s]+/, "").trim() || String(ve || "");
 const KG_OHNE = "—";
 /** the cost group of an element at level 3 ("331") or 2 ("330") */
-export function kgVon(el, ebene = 3) {
+function kgVon(el, ebene = 3) {
   const m = /\d{3}/.exec(String(el?.kg || ""));
   return !m ? KG_OHNE : ebene === 2 ? `${m[0].slice(0, 2)}0` : m[0];
+}
+/** Erdbau: the ids of the elements whose cost group (DIN 276) is 310 Baugrube/Erdbau, from the Einordnung: the
+ *  cost group of the element's catalogue row, else its own (an excavation, a backfill); never by name */
+export function erdbauVon(analyse) {
+  const zeile = new Map((analyse?.katalog || []).map((r) => [r.id, r]));
+  return new Set((analyse?.elemente || []).filter((el) => kgVon(zeile.get(el.art) || el, 2) === "310").map((el) => el.id));
 }
 
 /**
  * How the elements become packages: { gliederung, fach(el) → { gewerk, ve, kg, stufe }, tage(el, stufe) (working
- * days of one crew), nach (the default order: NACH, or the work steps' predecessors), schritte ([{ name, gruppe }]
+ * days of one crew), nach (the default order: NACH, or the work steps' predecessors), darueber (the predecessors on
+ * a storey above: DARUEBER, or the work steps'), schritte ([{ name, gruppe }]
  * of the work steps or trades in order), rang(stufe) }. gewerk = what a package is named and its crews are set
  * by: the trade, the work step ("vergabe") or "KG 331" ("kg"). Rates: the user's per work step and unit
  * (szenario.leistung), else the element's catalogue row, else LEISTUNG.
@@ -147,17 +158,22 @@ export function faecher(analyse, szenario = {}) {
   const leistung = leistungen(szenario.leistung), eigen = szenario.leistung || {};
   const ebene = szenario.kgEbene === 2 ? 2 : 3;
   if (gliederung === "gewerk") {
-    return { gliederung, nach: NACH, rang: (g) => analyse.gewerke.findIndex((x) => x.name === g),
+    return { gliederung, nach: NACH, darueber: DARUEBER, rang: (g) => analyse.gewerke.findIndex((x) => x.name === g),
       schritte: analyse.gewerke.map((g) => ({ name: g.name, gruppe: g.gruppe })),
       fach: (el) => ({ gewerk: el.gewerk, stufe: el.gewerk }),
       tage: (el, stufe = el.gewerk) => (el.menge || 0) / leistungswert(leistung, stufe, el.einheit) };
   }
   const zeile = new Map(analyse.katalog.map((r) => [r.id, r]));
   const nach = Object.fromEntries(analyse.stufen.map((s) => [s.name, [...(s.nach || [])]]));
+  // the predecessors on a storey above: the analysis' own; an analysis written before the field has today's
+  const darueber = Object.fromEntries(analyse.stufen.map((s) => [s.name, { ...(s.darueber ?? STUFE[s.name]?.darueber ?? {}) }])
+    .filter(([, d]) => Object.keys(d).length));
   const index = new Map(analyse.stufen.map((s, i) => [s.name, i]));
-  // a work step's group (Rohbau, Hülle, TGA, Innenausbau): the trade's of the same name, else the first predecessor's
+  // a work step's group (Rohbau, Hülle, TGA, Innenausbau): the trade's of the same name, else the work step's in
+  // app/gewerke.js, else (a step this version does not know) the first predecessor's
   const altGruppe = Object.fromEntries(analyse.gewerke.map((g) => [g.name, g.gruppe]));
-  const gruppeVon = (s, gesehen = new Set()) => altGruppe[s] || (gesehen.has(s) ? "" : (gesehen.add(s), (nach[s] || []).map((v) => gruppeVon(v, gesehen)).find(Boolean))) || "Rohbau";
+  const gruppeVon = (s, gesehen = new Set()) => altGruppe[s] || STUFE[s]?.gruppe
+    || (gesehen.has(s) ? "" : (gesehen.add(s), (nach[s] || []).map((v) => gruppeVon(v, gesehen)).find(Boolean))) || "Rohbau";
   const schritte = analyse.stufen.map((s) => ({ name: s.name, gruppe: gruppeVon(s.name) }));
   const stufeVon = (el) => zeile.get(el.art)?.stufe || el.gewerk;
   const tage = (el, stufe = stufeVon(el)) => {
@@ -171,7 +187,7 @@ export function faecher(analyse, szenario = {}) {
   const fach = gliederung === "vergabe"
     ? (el) => { const stufe = stufeVon(el); return { gewerk: stufe, stufe, ve: el.ve || zeile.get(el.art)?.ve || KG_OHNE }; }
     : (el) => { const kg = kgVon(el, ebene); return { gewerk: `KG ${kg}`, stufe: stufeVon(el), kg }; };
-  return { gliederung, nach, rang, schritte, fach, tage };
+  return { gliederung, nach, darueber, rang, schritte, fach, tage };
 }
 /**
  * The default output rate of a work step (or trade) and unit, for the rates panel: the catalogue row's that the
@@ -214,7 +230,7 @@ export function abschnittVon(el, gebaeude, option) {
 }
 
 /** whether an element is split by section (see TEILBAR): by its catalogue type, else by class and trade */
-export function istTeilbar(el, mitKatalog) {
+function istTeilbar(el, mitKatalog) {
   if (!el.min || !el.max) return false;
   return mitKatalog ? TEILBAR.has(el.art) : TEILBAR_OHNE_KATALOG.klassen.has(el.klasse) && TEILBAR_OHNE_KATALOG.gewerke.has(el.gewerk);
 }
@@ -428,7 +444,7 @@ export function erzeugeKalender(kalender = STANDARD_KALENDER) {
 // --- Schedule ------------------------------------------------------------------------------
 
 /** Element → Lose of its positions (first part of the OZ). */
-export function loseJeElement(analyse) {
+function loseJeElement(analyse) {
   const losVon = new Map();
   for (const pos of analyse.positionen || []) {
     const los = String(pos.oz || "").split(".")[0];
@@ -555,15 +571,17 @@ export function planen(analyse, szenario) {
       const f = F.fach(el);
       // the floor/ceiling part is the element's, the same for all its shares
       const teil = gl !== "kg" && f.gewerk === DECKEN ? (istBoden(el, gi) ? "boden" : "decke") : null;
+      // by cost group a package is not split, but it knows which slab parts it holds (for a rule over storeys)
+      const deckenTeil = gl === "kg" && f.stufe === DECKEN ? (istBoden(el, gi) ? "boden" : "decke") : null;
       // the key: section|storey|trade (as before), …|work step|Vergabeeinheit, or …|KG 331
-      return liste.map(({ abschnitt, anteil, bereich }) => ({ el, f, abschnitt, gi, teil, anteil, bereich,
+      return liste.map(({ abschnitt, anteil, bereich }) => ({ el, f, abschnitt, gi, teil, deckenTeil, anteil, bereich,
         basis: `${abschnitt}|${el.geschoss}|${f.gewerk}${gl === "vergabe" ? `|${f.ve}` : ""}` }));
     });
     const teile = new Map();
     for (const x of zuordnung) if (x.teil) (teile.get(x.basis) || teile.set(x.basis, new Set()).get(x.basis)).add(x.teil);
     const pakete = new Map();
     const mitTagen = gl !== "gewerk";  // vergabe, kg: the duration is summed over the elements by their catalogue rows
-    for (const { el, f, abschnitt, gi, basis, teil, anteil, bereich } of zuordnung) {
+    for (const { el, f, abschnitt, gi, basis, teil, deckenTeil, anteil, bereich } of zuordnung) {
       const key = teil === "boden" && teile.get(basis).size > 1 ? `${basis}|boden` : basis;
       let p = pakete.get(key);
       if (!p) {
@@ -577,6 +595,7 @@ export function planen(analyse, szenario) {
       if (bereich) (p.anteile ||= {})[el.id] = { anteil, bereich };
       if (mitTagen) p.tageJe[el.einheit] = (p.tageJe[el.einheit] || 0) + F.tage(el, f.stufe) * anteil;
       if (p.stufen) p.stufen.add(f.stufe);
+      if (deckenTeil) (p.deckenTeile ||= new Set()).add(deckenTeil);
     }
     if (gl !== "gewerk") {
       const schritt = new Map(F.schritte.map((s) => [s.name, s.gruppe]));
@@ -616,17 +635,51 @@ export function planen(analyse, szenario) {
     const DACH = new Set(["Dach", "Dachabdichtung"]);  // the roof is sealed: the trade "Dach" or the work step "Dachabdichtung"
 
     // 3: predecessors on the same spot, with fallback through missing trades
-    const folge = regelnVon(szenario.regeln, F.nach);
-    const vorOrt = (abschnitt, geschoss, gewerk, gesehen = new Set(), oben = null) => {
-      const out = [];
-      for (const r of folge[gewerk] || []) {
+    const folge = regelnVon(szenario.regeln, F.nach, F.darueber);
+    // the packages of a work step on a spot; "the slab" of a storey: its ceiling part, and the floor part of the storey above
+    const amOrtVon = (abschnitt, geschoss, vor, oben) => (vor === DECKEN ? [...boden(abschnitt, oben), ...decke(abschnitt, geschoss)] : get(abschnitt, geschoss, vor));
+    const gebaeudeVon = new Map([...pakete.values()].map((p) => [p.abschnitt, p.gebaeude]));
+    // a rule over storeys (Geschosse darüber, r.darueber = n): the predecessor's packages n storeys above in the same
+    // section, else lower down to the storey above, the highest where the section has that step (its top slab);
+    // null when there is none above (a storey the list does not know, the top storey): then the rule holds on the spot
+    const darueberVon = (abschnitt, geschoss, vor, n) => {
+      const liste = geschosse[gebaeudeVon.get(abschnitt)] || [], i = liste.findIndex((g) => g.name === geschoss);
+      if (i < 0) return null;
+      for (let d = Math.min(n, liste.length - 1 - i); d >= 1; d--) {
+        const ps = amOrtVon(abschnitt, liste[i + d].name, vor, liste[i + d + 1]?.name || null);
+        if (ps.length) return ps;
+      }
+      return null;
+    };
+    // The rules of a step as the sketch applies them (Geschosse darüber). A rule over storeys whose target lies above
+    // gives its own link(s), besides the others (two such on one task: the one with fewer storeys). Where its target is
+    // not found above (the top storey, a section with nothing above, the fallback through a missing step) it is void if
+    // the step has a same-spot rule for the same predecessor; else it acts on the spot with its own type and lag (the
+    // one with fewer storeys), before the same-spot rules. The same-spot rules apply in their order, as always.
+    // Independent of the order of the rules; without rules over storeys exactly the plan of before.
+    const regelnTeilen = (regeln, oben) => {
+      const amOrt = new Set(regeln.filter((r) => !r.darueber).map((r) => r.vor));
+      const hoch = regeln.filter((r) => r.darueber).sort((a, b) => a.darueber - b.darueber || (a.vor < b.vor ? -1 : a.vor > b.vor ? 1 : 0));
+      const treffer = [], statt = [];
+      for (const r of hoch) {
+        const ps = oben(r);
+        if (ps) treffer.push([r, ps]);
+        else if (!amOrt.has(r.vor) && !statt.some((x) => x.vor === r.vor)) statt.push(r);
+      }
+      return { treffer, reihe: [...statt, ...regeln.filter((r) => !r.darueber)] };
+    };
+    const vorOrt = (abschnitt, geschoss, gewerk, gesehen = new Set(), oben = null, ersatz = false) => {
+      const out = [], schon = new Set();
+      const { treffer, reihe } = regelnTeilen(folge[gewerk] || [], (r) => (ersatz ? null : darueberVon(abschnitt, geschoss, r.vor, r.darueber)));
+      for (const r of reihe) {
         if (gesehen.has(r.vor)) continue;
         gesehen.add(r.vor);
-        // "the slab" of a storey: its ceiling part, and the floor part of the storey above
-        const ps = r.vor === DECKEN ? [...boden(abschnitt, oben), ...decke(abschnitt, geschoss)] : get(abschnitt, geschoss, r.vor);
+        const ps = amOrtVon(abschnitt, geschoss, r.vor, oben);
         if (ps.length) out.push(...ps.map((p) => [p, r]));
-        else out.push(...vorOrt(abschnitt, geschoss, r.vor, gesehen, oben));
+        else out.push(...vorOrt(abschnitt, geschoss, r.vor, gesehen, oben, true));
       }
+      // the links to the storeys above after those on the spot (other tasks, so no link replaces another)
+      for (const [r, ps] of treffer) for (const p of ps) if (!schon.has(p)) { schon.add(p); out.push([p, r]); }
       return out;
     };
     const EA0 = { typ: "EA", abstand: 0, einheit: "AT" };
@@ -636,15 +689,32 @@ export function planen(analyse, szenario) {
       const ort = new Map();
       for (const p of pakete.values()) { const k = `${p.abschnitt}|${p.geschoss}`; (ort.get(k) || ort.set(k, []).get(k)).push(p); }
       const halter = (a, g, stufe, p) => (ort.get(`${a}|${g}`) || []).filter((q) => q !== p && q.rang < p.rang && q.stufen.includes(stufe));
+      // a rule over storeys: the packages holding the step n storeys above in the section, else lower down (see
+      // darueberVon); "the slab" of a storey as there: the packages with its ceiling part, and with the floor part above
+      const imGeschoss = (p, d, stufe) => {
+        const bei = (dd) => ort.get(`${p.abschnitt}|${nachbar(p, dd)}`) || [];
+        return stufe === DECKEN
+          ? [...bei(d).filter((q) => q.deckenTeile?.has("decke")), ...bei(d + 1).filter((q) => q.deckenTeile?.has("boden"))]
+          : bei(d).filter((q) => q.stufen.includes(stufe));
+      };
+      const halterDarueber = (p, stufe, n) => {
+        for (let d = Math.min(n, geschosse[p.gebaeude].length - 1 - p.gi); p.gi >= 0 && d >= 1; d--) {
+          const qs = imGeschoss(p, d, stufe).filter((q) => q !== p);
+          if (qs.length) return qs;
+        }
+        return null;
+      };
       for (const p of pakete.values()) {
         const vor = new Map(), gesehen = new Set();
-        const suchen = (stufe) => {
-          for (const r of folge[stufe] || []) {
+        const suchen = (stufe, ersatz = false) => {
+          const { treffer, reihe } = regelnTeilen(folge[stufe] || [], (r) => (ersatz ? null : halterDarueber(p, r.vor, r.darueber)));
+          for (const r of reihe) {
             if (gesehen.has(r.vor)) continue;
             gesehen.add(r.vor);
             const qs = halter(p.abschnitt, p.geschoss, r.vor, p);
-            if (qs.length) { for (const q of qs) if (!vor.has(q)) vor.set(q, r); } else suchen(r.vor);
+            if (qs.length) { for (const q of qs) if (!vor.has(q)) vor.set(q, r); } else suchen(r.vor, true);
           }
+          for (const [r, qs] of treffer) for (const q of qs) if (!vor.has(q)) vor.set(q, r);
         };
         suchen(p.stufen[0]);
         const unten = p.gi > 0 ? nachbar(p, -1) : null;
@@ -925,18 +995,24 @@ function zusatzVorgaenge(liste, elemente, aufgabe, linkVon) {
 // --- Rules: the trade sequence as an editable table ---------------------------------------
 
 /**
- * The trade sequence: per trade its predecessors on the same spot [{vor, typ, abstand, einheit}].
- * regeln = the user's overrides {gewerk: [...] | []}; a trade without an override keeps NACH
- * (finish-start, no lag, but the drying gaps of STANDARD_ABSTAENDE). einheit "AT" = working days, "KT" = calendar days (drying, curing).
+ * The trade sequence: per trade its predecessors [{vor, typ, abstand, einheit, darueber?}], on the same spot, or with
+ * darueber = n on the storey n above in the same section (at most the highest storey of the section that has the
+ * predecessor; Geschosse darüber). regeln = the user's overrides {gewerk: [...] | []}; a trade without an override
+ * keeps NACH (finish-start, no lag, but the drying gaps of STANDARD_ABSTAENDE) and its rules over storeys (DARUEBER,
+ * finish-start, no lag). einheit "AT" = working days, "KT" = calendar days (drying, curing).
  */
-export function regelnVon(regeln = {}, basis = NACH) {
+export function regelnVon(regeln = {}, basis = NACH, darueber = DARUEBER) {
   const out = {};
-  for (const g of new Set([...Object.keys(basis), ...Object.keys(regeln || {})])) {
+  for (const g of new Set([...Object.keys(basis), ...Object.keys(darueber || {}), ...Object.keys(regeln || {})])) {
     out[g] = Array.isArray(regeln?.[g])
-      ? regeln[g].filter((r) => r && r.vor).map((r) => ({ vor: r.vor, typ: LINK_TYPEN.includes(r.typ) ? r.typ : "EA",
-          abstand: Math.round(+r.abstand || 0), einheit: r.einheit === "KT" ? "KT" : "AT" }))
-      : (basis[g] || []).map((vor) => ({ vor, typ: "EA", abstand: STANDARD_ABSTAENDE[g]?.[vor]?.abstand ?? 0,
-          einheit: STANDARD_ABSTAENDE[g]?.[vor]?.einheit ?? "AT" }));
+      ? regeln[g].filter((r) => r && r.vor).map((r) => {
+          const n = Math.round(+r.darueber || 0);
+          return { vor: r.vor, typ: LINK_TYPEN.includes(r.typ) ? r.typ : "EA", abstand: Math.round(+r.abstand || 0),
+                   einheit: r.einheit === "KT" ? "KT" : "AT", ...(n >= 1 ? { darueber: n } : {}) };
+        }).filter((r, i, l) => l.findIndex((x) => JSON.stringify(x) === JSON.stringify(r)) === i)  // equal rules are one (the first)
+      : [...(basis[g] || []).map((vor) => ({ vor, typ: "EA", abstand: STANDARD_ABSTAENDE[g]?.[vor]?.abstand ?? 0,
+            einheit: STANDARD_ABSTAENDE[g]?.[vor]?.einheit ?? "AT" })),
+         ...Object.entries(darueber?.[g] || {}).map(([vor, n]) => ({ vor, typ: "EA", abstand: 0, einheit: "AT", darueber: n }))];
   }
   return out;
 }

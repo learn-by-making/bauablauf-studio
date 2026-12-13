@@ -311,7 +311,7 @@ const spaltenVon = (def) => def.spalten || [["gruppe", def.gruppe[0], def.gruppe
  * The columns of every export table as the evaluation carries them (`tabellen`, so scripts/tabellen.py only formats):
  * { name: { datei, spalten: [{ schluessel, titel: { de, en }, art }] } }
  */
-export function tabellenSpalten() {
+function tabellenSpalten() {
   return Object.fromEntries(Object.entries(KOSTEN_TABELLEN).map(([name, def]) => [name, { datei: def.datei,
     spalten: spaltenVon(def).map(([schluessel, de, en, art]) => ({ schluessel, titel: { de, en }, art })) }]));
 }

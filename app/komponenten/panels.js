@@ -192,7 +192,7 @@ export function montiereGliederung(wurzel, kern) {
 }
 
 /** Open a project file chosen by the user (menu ☰ and the Ablage). */
-export async function projektDateiOeffnen(kern, f) {
+async function projektDateiOeffnen(kern, f) {
   const t = kern.t;
   try {
     const text = await f.text();

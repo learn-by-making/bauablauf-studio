@@ -52,6 +52,11 @@ __SCHRIFT__
   --shadow-float:0 8px 24px rgba(0,0,0,.25); --backdrop:rgba(0,0,0,.35);
   /* Bauablauf-Studio's own: 3D stage, bars, calendar, trade colours, Soll-Ist */
   --viewer:#e6e8ea; --status:#3d6fa8; --akzent-daten:#3d6fa8; --aktiv:#55806d; --linie-gewaehlt:var(--warn);
+  /* red (critical) text on a selected row: by day --warn, at night lighter, readable (4.5) on every skin's selection */
+  --warn-auf-auswahl:#b3261e;
+  /* the cut lines of the drawing view: a data colour, the same by day and at night, far from the six section colours
+     (--s1 … --s6) and the picked line's red, readable on both stages */
+  --schnittlinie:#7700ff;
   --balken:#4f7fb0; --basis:#b9b9be; --wochenende:rgba(0,0,0,.035); --feiertag:rgba(192,57,43,.09);
   /* the done part of a bar darkened (the same in both themes); paper (print, its preview) is white in every theme */
   --balken-fortschritt:rgba(0,0,0,.35); --papier:#ffffff;
@@ -67,7 +72,7 @@ __SCHRIFT__
   --line:#3a3f45; --line-soft:#2e3237; --field-line:#40454b;
   --ink:#e2e5e8; --ink-muted:#a0a6ac; --ink-faint:#8b9197;
   --sel:#2c4766; --accent:#6a9bd1; --primary:#4b5259; --warn:#e06c63; --ok:#86b29a;
-  --viewer:#1a1d20; --status:#6a9bd1; --akzent-daten:#6a9bd1; --aktiv:#86b29a;
+  --viewer:#1a1d20; --status:#6a9bd1; --akzent-daten:#6a9bd1; --aktiv:#86b29a; --warn-auf-auswahl:#ff9a8f;
   --balken:#6f97c2; --basis:#5c5853; --wochenende:rgba(255,255,255,.03); --feiertag:rgba(224,120,110,.12);
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300;
   --ist-plan:#5a96d6; --ist-spaet:#e5675c; --ist-verschoben:#e3b54a; --ist-voraus:#a77fdc; --ist-fertig:#4fb36b; --ist-offen:#4a4743;
@@ -296,10 +301,16 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .b3d-gruppe select{font-size:.85rem}
 .b3d-regler{flex:1;accent-color:var(--accent)}
 .b3d-datum{font-weight:650;font-variant-numeric:tabular-nums;min-width:86px}
-.b3d-zeichnen{position:absolute;left:50%;transform:translateX(-50%);top:50px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 24px);background:var(--panel);border:2px solid var(--accent);border-radius:var(--radius);padding:7px 12px;font-size:.83rem;box-shadow:var(--shadow-float);z-index:3}
+.b3d-zeichnen{position:absolute;left:50%;transform:translateX(-50%);top:50px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 24px);background:var(--panel);border:2px solid var(--accent);border-radius:var(--radius);padding:4px 10px;font-size:.83rem;box-shadow:var(--shadow-float);z-index:3}
+.b3d-zeichnen > :not(.b3d-zeichen-info){white-space:nowrap}
+.b3d-zeichen-info{min-width:0}
 .b3d-zeichnen[hidden]{display:none}
 .b3d-zeichnen b{color:var(--accent)}
-.b3d-richtung button.an{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.b3d-richtung button.an,.b3d-hilfe-knopf[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.b3d-hilfe-knopf{min-width:24px;font-weight:650}
+.b3d-hilfe{display:none;position:absolute;top:calc(100% + 8px);right:0;width:max-content;max-width:min(440px,100%);box-sizing:border-box;flex-direction:column;gap:6px;white-space:normal;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-panel);padding:8px 10px;box-shadow:var(--shadow-float)}
+.b3d-hilfe::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
+.b3d-hilfe-ort.offen .b3d-hilfe{display:flex}
 .b3d-zeichenmodus canvas{cursor:crosshair}
 .b3d-melden{position:absolute;left:10px;right:10px;bottom:52px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--panel);border:2px solid var(--ist-fertig);border-radius:var(--radius);padding:6px 10px;font-size:.82rem;box-shadow:var(--shadow-float);z-index:3}
 .b3d-melden[hidden]{display:none}
@@ -361,9 +372,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 :is(.tp-auf,.tp-zu,.mg-auf,.mg-zu,.tp-mehr,.b3d-play,.pn-abspielen) .sym{display:block;margin:auto}
 .tp-zusatz{color:var(--ink-faint);font-weight:400}
 .tp-krit .tp-name{color:var(--warn)}
+.tp-sel.tp-krit .tp-name{color:var(--warn-auf-auswahl)}
 .tp-sel td{background:var(--sel)}
 .tp-edit{cursor:text}
-.tp-sel .tp-edit:hover{outline:1px dashed var(--line);outline-offset:-2px}
+.tp-sel .tp-edit:hover{outline:1px dashed var(--ink-muted);outline-offset:-2px}
 .tp-eingabe{width:100%;font-size:.8rem;padding:0 3px;height:20px}
 .tp-null{color:var(--warn);font-weight:600}
 .tp-ind span{margin-right:2px}
@@ -424,7 +436,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .al-tabelle td{padding:1px 3px;text-align:center;min-width:18px;border:1px solid var(--line-soft);font-variant-numeric:tabular-nums}
 .al-tabelle td:first-child{text-align:left;white-space:nowrap;padding-right:8px}
 .al-ueber{outline:2px solid var(--warn);outline-offset:-2px;font-weight:700}
-.rg-tabelle input{width:52px}.rg-tabelle select{font-size:.78rem}
+.rg-tabelle input{width:52px}.rg-tabelle input.rg-darueber{width:36px}.rg-hoch{display:block;font-size:.72rem;color:var(--ink-muted)}.rg-tabelle select{font-size:.78rem}
 .rg-eigen td:first-child,.rg-eigen td:nth-child(2){font-weight:600}
 .rg-neu{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:.8rem}.rg-neu select{max-width:130px}
 .kf-zahlen{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0}
@@ -658,7 +670,7 @@ dialog :is(h4){font-size:var(--text-head)}
   --leiste-an:rgba(255,255,255,.16); --reiter-an:#636366; --ordner:#6cb4f8; --ordner-linie:#2f8ee8;
 }
 :root[data-skin="system-os"][data-theme="dunkel"]{
-  --frame:#1c1c1e; --frame-line:#3a3a3c; --frame-muted:#98989d; --primary:#4a4a4d;
+  --frame:#0e0e0f; --frame-line:#3a3a3c; --frame-muted:#98989d; --primary:#4a4a4d;
   --app-bg:#161617; --panel:#232325; --panel-head:#2a2a2c; --field:#1c1c1e; --field-ro:#2c2c2e; --title-row:#2a2a2c;
   --line:#3d3d40; --line-soft:#323234; --field-line:#48484a; --kopf-linie:#38383a;
   --ink:#e5e5e7; --ink-muted:#a1a1a6; --ink-faint:#8e8e93;
@@ -707,15 +719,15 @@ dialog :is(h4){font-size:var(--text-head)}
 /* a selected row: the accent bar at its start */
 :root[data-skin="system-ms"] :is(.gl-zeile.an,.tp-sel > td:first-child:not(.tp-zelle),.mg-sel > td:first-child){box-shadow:inset 3px 0 0 var(--auswahl-balken)}
 
-/* Architekt: IBM Plex Sans Condensed, numbers in IBM Plex Mono, everything square, windows with a dark hairline
-   (#222), the window head #ececea with the title in mono capitals, the selection #e4e4e2 with a black bar, the status
-   bar in mono capitals in fields, floating windows with a black head and a hard offset shadow, the active rail
+/* Architekt: IBM Plex Sans Condensed, numbers in IBM Plex Mono, everything square, windows with a grey 1 px line
+   (#878787 by day), the window head #ececea with the title in mono capitals, the selection #e4e4e2 with a black
+   bar, the status bar in mono capitals in fields, floating windows with a black head and a hard offset shadow, the active rail
    symbol with a fine light frame, the folder a line. Night: almost black with light hairlines, the head dark
    with a light mono title, the selection dark grey with a light bar. */
 :root[data-skin="architekt"]{
   --frame:#141414; --frame-line:#3a3a3a; --frame-text:#d4d4d2; --primary:#141414;
   --app-bg:#f4f4f2; --panel:#fbfbfa; --panel-head:#ececea; --field:#ffffff; --field-ro:#ececea; --title-row:#f4f4f2;
-  --line:#222222; --line-soft:#cfcfcf; --field-line:#999999; --kopf-linie:#222222;
+  --line:#878787; --line-soft:#cfcfcf; --field-line:#999999; --kopf-linie:#222222;
   --ink:#1a1a1a; --ink-muted:#555555; --ink-faint:#767676; --kopf-titel:#111111;
   --sel:#e4e4e2; --auswahl-balken:#111111; --accent:#222222;
   --font-ui: "IBM Plex Sans Condensed", "Arial Narrow", Inter, system-ui, sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -749,7 +761,7 @@ dialog :is(h4){font-size:var(--text-head)}
 /* floating windows: a black head with a light mono title, a dark rim, the hard offset shadow (token) */
 :root[data-skin="architekt"] :is(dialog:is(.hilfe,.tp-dialog) > h3:first-child,dialog.hilfe .hilfe-text > h3:first-child,.tipp-fenster header){background-color:var(--schwebend-kopf);color:var(--schwebend-titel);border-bottom-color:var(--schwebend-kopf);font-family:var(--font-mono);text-transform:uppercase}
 :root[data-skin="architekt"] .tipp-fenster .tipp-zu{color:var(--schwebend-titel)}
-:root[data-skin="architekt"] :is(.menue-liste,.tp-mehr-liste,dialog:is(.hilfe,.tp-dialog),.tipp-fenster,.b3d-zeichnen){border-color:var(--schwebend-rand)}
+:root[data-skin="architekt"] :is(.menue-liste,.tp-mehr-liste,dialog:is(.hilfe,.tp-dialog),.tipp-fenster,.b3d-zeichnen,.b3d-hilfe){border-color:var(--schwebend-rand)}
 
 @media (max-width:900px){
   .raster-seite,.raster-seite.breit{grid-template-columns:1fr;grid-template-rows:1fr 1fr}

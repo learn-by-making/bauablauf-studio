@@ -1,5 +1,5 @@
 // Gliederung: tasks by Vergabeeinheit (work step × Vergabeeinheit, from the catalogue), by cost group (rough) or by
-// trade (the 17 trades; the only one without a catalogue). Package T2b.
+// trade (the 17 trades; the only one without a catalogue).
 //   node --test tests/*.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";

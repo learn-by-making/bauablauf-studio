@@ -40,7 +40,7 @@ test("Teilen: es gibt die Decke über UG in BA1, und die Stützen und Wände des
   const eg = p.vorgaenge.filter((v) => v.geschoss === "Erdgeschoss" && v.abschnitt === ba(1) && v.gewerk === "Rohbau Wände und Stützen");
   assert.ok(eg.length);
   for (const v of eg) assert.ok(v.tagAnfang > decke.tagEnde, `${v.name} beginnt vor ${decke.name}`);
-  // before T6 the slab of BA1 did not exist: the whole „Decke über UG Süd“ went to one section
+  // without splitting slabs by section (as before it) the slab of BA1 does not exist: the whole „Decke über UG Süd“ goes to one section
   const vorher = plan(kast, { deckenTeilen: false });
   const alt = vorher.vorgaenge.find((v) => v.elemente.includes(sued.id));
   assert.equal(alt.abschnitt, abschnittVon(sued, kast.gebaeude[0], kast.gebaeude[0].optionen.find((o) => o.id === String(kast.gebaeude[0].empfohlen))));

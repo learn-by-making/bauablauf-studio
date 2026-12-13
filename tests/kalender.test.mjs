@@ -75,7 +75,7 @@ test("Kalender: Arbeitstage, Schließzeiten, Umrechnung", () => {
 
 test("Eichenhain: nur Mo–Fr wie bisher, Berlin verschiebt das Ende", () => {
   const moFr = planen(analyse, { start: "2027-03-01", kalender: { bundesland: "" }, zusatz: [] });   // without Zusatzvorgänge
-  assert.equal(moFr.ende, "2028-01-26");   // T7 (fit-out rates as termine.py, drying gaps): was 2027-09-06
+  assert.equal(moFr.ende, "2028-01-26");   // with the fit-out rates as termine.py and the drying gaps; before them 2027-09-06
   assert.equal(moFr.wochen, 48);
   const be = planen(analyse, { start: "2027-03-01", zusatz: [] });   // default: Berlin
   assert.equal(be.kalender.bundesland, "BE");

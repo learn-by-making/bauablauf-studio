@@ -28,8 +28,11 @@ same task grow one after another, not all at once.
   --video      with --geschoss: render the storey section as a video over the whole
                schedule (same frames as the other clips, so they can be combined)
   --farbe=gewerk  while in construction each element shows its trade colour (the colour of its
-               task's trade, bauablauf/gewerke.py, as in the app) instead of Bonsai's green, and a
-               legend of the film's trades sits in the frame; a trade without a colour stays green.
+               task's trade, bauablauf/gewerke.py, as in the app) instead of Bonsai's green, full
+               until the task's end and then its own colour until a next task starts (no fade), and a
+               legend of the film's trades sits in the frame; a task named after a lot of one work step
+               ("Fenster", gewerke.LOS_STUFE) takes that step's colour; any other trade without a
+               colour stays green.
                Default (--farbe=gruen or no option): green, as before
   --fpw=N      frames per real week (default 30)
   --zoom=F     camera F times closer in the perspective views (default 1; e.g. 1.4 for a
@@ -405,22 +408,24 @@ def masse_von(obj) -> Masse:
 masse = {key: masse_von(obj) for key, obj in objekte.items()}
 
 # --- Colour while in construction: the trade colour (--farbe=gewerk) ---------------------------
-# Bonsai keys its green at the start frame of each task that builds an element; the film plan gives
-# that task's trade colour, which takes the place of the green key (the fade to the IFC colour stays).
+# Bonsai keys its green at the start frame of each task that builds an element and its own colour at the
+# task's end; the film plan says what each key becomes (filmplan.farbschluessel), here only the keys change.
 if farbe_gewerk and not ansichten:
     umgefaerbt = 0
     for key, obj in objekte.items():
         color = {fc.array_index: fc for fc in fcurves_of(obj) if fc.data_path == "color"}
         if len(color) < 3:
             continue
-        for i in range(len(color[0].keyframe_points)):
-            bild_i = color[0].keyframe_points[i].co[0]
-            gruen = all(abs(color[c].keyframe_points[i].co[1] - g) < 1e-6 for c, g in ((0, 0.0), (1, 1.0), (2, 0.0)))
-            neu = plan.farbe_im_bau(key, bild_i) if gruen else None
-            if neu is None:
+        punkte = [[color[c].keyframe_points[i] for c in (0, 1, 2)] for i in range(len(color[0].keyframe_points))]
+        neu = plan.farbschluessel(key, [(p[0].co[0], tuple(k.co[1] for k in p)) for p in punkte])
+        for p, n in zip(punkte, neu):
+            if n is None:
                 continue
+            rgb, interpolation = n
             for c in (0, 1, 2):
-                color[c].keyframe_points[i].co[1] = neu[c]
+                p[c].co[1] = rgb[c]
+                if interpolation:
+                    p[c].interpolation = interpolation
             umgefaerbt += 1
         for fc in color.values():
             fc.update()

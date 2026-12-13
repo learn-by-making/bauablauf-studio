@@ -10,8 +10,8 @@
 // (lvstudio-fruehester-beginn/1) as "Anfang nicht früher als". Goes the same way as the app
 // (planweg.js): the chosen baseline and the variances in each task, the costs (bauablauf-kosten/1)
 // in the plan, and the colour that applies per trade (farben: the project file's own colours, else the
-// trade colours), so plan.json is the app's "Plan exportieren". Writes plan.json (bauablauf-plan/1)
-// and plan.xml (MS Project XML).
+// trade colours), so plan.json is what the app's button "Plan + Kosten (JSON)" downloads.
+// Writes plan.json (bauablauf-plan/1) and plan.xml (MS Project XML).
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { msProjectXml } from "./engine.js";

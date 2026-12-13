@@ -29,7 +29,7 @@ import ifcopenshell.util.date
 import ifcopenshell.util.element
 import ifcopenshell.util.sequence
 
-from .gewerke import FARBE, STUFEN
+from .gewerke import FARBE, LOS_STUFE, STUFEN
 from .terminplan import anteile_lesen
 from .zugehoerigkeit import Zugehoerigkeit
 
@@ -42,6 +42,7 @@ LINEAR = ("IfcDuctSegment", "IfcPipeSegment", "IfcCableCarrierSegment")
 SWEEP = ("IfcSlab", "IfcCovering")
 ZUERST = {"IfcColumn": 0, "IfcWall": 1, "IfcDuctSegment": 0, "IfcPipeSegment": 0, "IfcCableCarrierSegment": 0}
 MIN_BILDER = 2  # a task grows its elements over at least this many frames
+GRUEN = (0.0, 1.0, 0.0)  # Bonsai's colour of an element under construction (its default colour scheme)
 
 
 @dataclass
@@ -200,12 +201,13 @@ class Filmplan:
         # --- colour while in construction (--farbe=gewerk) ---
     def _gewerk(self, task) -> str | None:
         """The trade of a task (Description, the suffix „(…)“ of a step split by Vergabeeinheit cut
-        off) if it has a trade colour, else None."""
+        off) if it has a trade colour, else None. A lot name of one work step (gewerke.LOS_STUFE) counts
+        as that step."""
         name = task.Description or ""
         for n in (name, re.sub(r" \([^)]*\)$", "", name)):
             if n in FARBE:
                 return n
-        return None
+        return LOS_STUFE.get(name)
 
     def farbe(self, task) -> tuple | None:
         """The colour of a task in the film, linear RGB: the project's own colour (LVS_Vorgang.Farbe, written
@@ -234,6 +236,29 @@ class Filmplan:
         elif bild is not None:
             tasks = [t for t in tasks if round(self._start(t)) == round(bild)]
         return self.farbe(tasks[0]) if tasks else None
+
+    def farbschluessel(self, key, schluessel) -> list[tuple | None]:
+        """--farbe=gewerk: what becomes of an object's colour keys [(frame, linear RGB)] as Bonsai sets them (green at
+        the start of each task that builds it, its own colour at the task's end): per key None (stays) or (linear RGB,
+        interpolation). A green key whose task has a colour (farbe_im_bau) takes it and holds it (CONSTANT) until the
+        next key, the end of the task: the trade colour stands full while the task builds, then the end colour; no
+        fade. The end key after it holds its colour (CONSTANT) too, so an element built by a second task keeps its
+        own colour until that task starts instead of blending into the next trade colour. A key that stays keeps
+        Bonsai's fade (green, or a trade without a colour)."""
+        out, umgefaerbt = [], False
+        for bild_i, rgb in schluessel:
+            gruen = all(abs(c - g) < 1e-6 for c, g in zip(rgb, GRUEN))
+            neu = self.farbe_im_bau(key, bild_i) if gruen else None
+            davor, umgefaerbt = umgefaerbt, neu is not None
+            if neu is not None:
+                out.append((neu, "CONSTANT"))
+            elif davor and not gruen:
+                # the key at the end of a recoloured task: Blender's interpolation of a key governs the segment up to
+                # the next one, so it holds the element's own colour until a next task starts (no blend into it)
+                out.append((tuple(rgb), "CONSTANT"))
+            else:
+                out.append(None)
+        return out
 
     def legende(self, sichtbar=None) -> list[tuple[str, tuple]]:
         """The trades of the film that have a colour, each once, in the order of work (gewerke.py):

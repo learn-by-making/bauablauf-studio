@@ -140,6 +140,49 @@ test("Eine Zeile der Einstellungen ist stimmig: gezeigt wird die geltende Farbe,
   assert.equal(k.farbeVon("Trockenbau"), z.standard, "Zurücksetzen gibt, was die Zeile als Standard nennt");
 });
 
+test("Die Einstellungen zeigen nur die Arbeitsstufen des Plans, keine Zusatzvorgänge (Ziegelhof: 27 statt 33 Zeilen)", () => {
+  const z = JSON.parse(readFileSync(new URL("../demo/analyse/ziegelhof.json", import.meta.url), "utf8"));
+  for (const k of [neuerKern(), erzeugeKern(z, { speichern: false })]) {
+    const zeilen = k.gewerkfarben().map((g) => g.name);
+    const zusatz = [...new Set(k.plan.vorgaenge.filter((v) => v.zusatz).map((v) => v.gewerk))];
+    assert.ok(zusatz.includes("Baustelle"), "der Plan hat Zusatzvorgänge");
+    assert.deepEqual(zeilen, k.gewerkListe().map((g) => g.name), "die Arbeitsstufen des Plans, in seiner Reihenfolge");
+    assert.deepEqual(zeilen.filter((n) => zusatz.includes(n)), [], "kein Zusatzvorgang");
+  }
+  assert.equal(erzeugeKern(z, { speichern: false }).gewerkfarben().length, 27);
+  const kh = JSON.parse(readFileSync(new URL("../demo/analyse/kastanienhof.json", import.meta.url), "utf8"));
+  assert.equal(erzeugeKern(kh, { speichern: false }).gewerkfarben().length, 30);
+});
+
+const ziegelhof = () => erzeugeKern(JSON.parse(readFileSync(new URL("../demo/analyse/ziegelhof.json", import.meta.url), "utf8")), { speichern: false });
+const namen = (k) => k.gewerkfarben().map((g) => g.name);
+
+test("Eigener Terminplan: jede Vorgangsart des Plans hat eine Zeile, auch Vorgänge ohne Bauteile („Tischler“, „Baustelle“, „Gerüst“)", () => {
+  const k = ziegelhof();
+  k.terminplanAusModell(0);
+  assert.equal(k.plan.quelle, "eigen");
+  assert.deepEqual(namen(k), Object.keys(k.plan.farben), "jede Farbe, die der Plan zeichnet");
+  for (const n of ["Tischler", "Heizung", "Reinigung", "Baustelle", "Gerüst"]) assert.ok(namen(k).includes(n), n);
+});
+
+test("Eigener Terminplan nach Gliederung „gewerk“: ebenso jede Vorgangsart, nicht die Liste der gemerkten Gliederung", () => {
+  const k = ziegelhof();
+  k.setzeGliederung("gewerk");
+  k.terminplanAusModell(0);
+  assert.deepEqual(namen(k), Object.keys(k.plan.farben));
+  assert.ok(namen(k).length > 15, String(namen(k).length));
+});
+
+test("Eine eigene Farbe auf einem Zusatzvorgang steht in der Liste, lässt sich ändern und zurücksetzen", () => {
+  const k = ziegelhof();
+  assert.ok(!namen(k).includes("Baustelle"));
+  k.setzeGewerkfarbe("Baustelle", "#123456");
+  const zeile = k.gewerkfarben().find((g) => g.name === "Baustelle");
+  assert.deepEqual([zeile?.farbe, zeile?.eigen], ["#123456", true]);
+  k.setzeGewerkfarbe("Baustelle", null);
+  assert.ok(!namen(k).includes("Baustelle"), "zurückgesetzt: wieder nur die Arbeitsstufen");
+});
+
 test("„Alle zurücksetzen“ auch für eigene Farben, die der Plan gerade nicht zeigt", () => {
   const k = neuerKern();
   const d = JSON.parse(k.exportProjekt());

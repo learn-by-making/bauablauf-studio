@@ -1,4 +1,4 @@
-"""LV, Kostenberechnung and mapping position → cost group of a demo project, as a page for gate 4.
+"""LV, Kostenberechnung and mapping position → cost group of a demo project, as a page.
 
     blender -b --python scripts/kosten.py -- ziegelhof demo/ziegelhof
 
@@ -180,7 +180,7 @@ def seite(paket, P, lv, zeilen, kb, ohne_position, reihen) -> str:
     a(f"<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>{h(paket.PROJEKT_NAME)} – Kosten und LV</title>"
       f"<style>{CSS}</style></head><body>")
     a(f"<h1>{h(paket.PROJEKT_NAME)}: Kostenberechnung, Leistungsverzeichnisse, Zuordnung</h1>")
-    a("<div class='demo'>Entwurf für Gate 4. Alle Einheitspreise und Kostenkennwerte sind Demo-Werte: "
+    a("<div class='demo'>Entwurf. Alle Einheitspreise und Kostenkennwerte sind Demo-Werte: "
       "erfunden, in der Größenordnung plausibel, aus keinem Baupreisindex und keiner echten Ausschreibung.</div>")
     a("<div class='kopf'>")
     a(f"<p>Stand {DATUM.strftime('%d.%m.%Y')}. Alle Mengen kommen aus dem Modell <code>{h(paket.DATEINAME)}.ifc</code> "

@@ -64,7 +64,7 @@ export const BAUSTEINE = {
   zurueck:        { liefert: [] },   // im Präsentationsmodus: zurück zu Standard (auch Esc)
 };
 /** die besonderen Plätze: die Reiter, die Station, die Kästen der Station (rechte Spalte) */
-export const PLAETZE = ["stationen", "seite", "kaesten"];
+const PLAETZE = ["stationen", "seite", "kaesten"];
 
 /** Was das Layout erreichen muss (fest oder über eine Station). */
 export const FUNKTIONEN = ["3d", "ansichtWahl", "farbwahl", "3dSchalter", "legende", "abspielen", "rueckmeldung", "zeitleiste", "stand",

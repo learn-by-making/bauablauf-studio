@@ -84,7 +84,7 @@ FFB = {k: z for k, _, z in S.GESCHOSSE}
 NAMEN = {"S": "Süd", "N": "Nord", "W": "West", "O": "Ost"}
 
 # Coordinator (W4): the 40 cm columns reach 0,20 m beyond the axis, so the curtain wall starts there; the whole
-# façade package moves 5 cm outward against the gate 1 section (outer dimension + 2 × 5 cm).
+# façade package moves 5 cm outward against the agreed section (outer dimension + 2 × 5 cm).
 VERSATZ = 0.05
 GLAS = (S.FASSADE_GLAS[0] + VERSATZ, S.FASSADE_GLAS[1] + VERSATZ)     # 0,20 .. 0,30
 BAND = (S.FASSADE_BAND[0] + VERSATZ, S.FASSADE_BAND[1] + VERSATZ)     # 0,30 .. 0,50

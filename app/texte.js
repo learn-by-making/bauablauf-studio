@@ -39,13 +39,13 @@ const FEIERTAGE_EN = {
 };
 
 /** Version of the release (also in pyproject.toml and blender/bauablauf_addon/blender_manifest.toml). */
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 
 const HILFE_DE = `
   <h3>So arbeitest du mit dem Bauablauf-Studio</h3>
   <h4>0 · Die Oberfläche</h4>
   <ul><li><b>Kopfleiste</b>: ☰ (Projekt öffnen, speichern unter, Zwischenstand speichern, Sprache, Einstellungen, Anleitung, Über), die Stationen als Reiter; rechts ↶ ↷ (<kbd>Strg+Z</kbd>/<kbd>Strg+Y</kbd>, auf jeder Station), Speichern (<kbd>Strg+S</kbd>), Präsentation (<kbd>Esc</kbd> zurück), Hell/Dunkel, Vollbild.</li>
-  <li><b>Leisten</b>: links Modell-Gliederung, Szenarien, Ablage; rechts Eigenschaften, Hinweise (Modellprüfung, Konflikte), Anleitung (dort unten: Tipps an oder aus), Einstellungen (Darstellung: der Skin Standard, System OS, System MS oder Architekt, er ändert das Aussehen, nicht welche Teile es gibt und in welcher Ordnung; eigenes Logo für die linke Leiste; Gewerkfarben dieses Projekts, je Gewerk mit Farbfeld, Pipette und Zurücksetzen). Ein Symbol öffnet sein Fenster, das Schloss im Fensterkopf lässt das nächste darunter stapeln.</li>
+  <li><b>Leisten</b>: links Modell-Gliederung, Szenarien, Ablage; rechts Eigenschaften, Hinweise (Modellprüfung, Konflikte), Anleitung (dort unten: Tipps an oder aus), Einstellungen (Darstellung: der Skin Standard, System OS, System MS oder Architekt, er ändert das Aussehen, nicht welche Teile es gibt und in welcher Ordnung; eigenes Logo für die linke Leiste; Gewerkfarben dieses Projekts, je Gewerk, das der Plan färbt, mit Farbfeld, Pipette und Zurücksetzen; nicht dabei sind Namen, die im vorgeschlagenen Plan nur von Zusatzvorgängen wie „Baustelle“ kommen, außer sie haben eine eigene Farbe; mit eigenem Terminplan zählt jeder Vorgang). Ein Symbol öffnet sein Fenster, das Schloss im Fensterkopf lässt das nächste darunter stapeln.</li>
   <li>Jedes Hauptfenster hat seine Werkzeuge im Kopf; Selteneres im Terminplan steht unter <b>…</b>. Die Kästen in der rechten Spalte klappen mit einem Klick auf ihre Überschrift auf und zu. Auf der Station Filme zeigt der Vollbild-Knopf im Fensterkopf die Bühne ohne die Spalten.</li></ul>
   <h4>1 · Modell und Vorschau</h4>
   <ul><li><b>▶</b> spielt den Bauablauf ab; der Regler oder ein Klick in einen Zeitstrahl setzt den Stichtag.</li>
@@ -53,9 +53,9 @@ const HILFE_DE = `
   <li><b>Farbe</b>: Status (grün = in Arbeit), Bauabschnitt, Gewerkgruppe, Gewerk (jedes Gewerk in seiner Gewerkfarbe wie im Linienplan, die Legende nennt die Gewerke des Modells). Maus: links drehen, rechts verschieben, Rad zoomen. Klick auf ein Bauteil wählt es und seinen Vorgang.</li></ul>
   <h4>2 · Bauabschnitte, Kolonnen, Kalender, Leistungswerte</h4>
   <ol><li>Vorschlag ★ nehmen oder andere Teilung wählen.</li>
-  <li>Oder <b>✎ Schnittlinien zeichnen</b>: Draufsicht aufs unterste Geschoss, Richtung <b>│</b> / <b>─</b> (Taste <kbd>R</kbd>), <b>Klick</b> setzt, <b>Ziehen</b> verschiebt, <kbd>Esc</kbd> fertig.</li>
+  <li>Oder <b>✎ Schnittlinien zeichnen</b>: Draufsicht aufs unterste Geschoss, Richtung <b>│</b> / <b>─</b> (Taste <kbd>R</kbd>), <b>Klick</b> setzt eine Linie oder wählt sie, <b>Ziehen</b> verschiebt; ein Klick neben das Gebäude oder <kbd>Esc</kbd> hebt die Auswahl auf, <kbd>Esc</kbd> ohne Auswahl ist fertig. Maus und Tasten stehen hinter <b>?</b> in der Leiste.</li>
   <li>Löschen: eine Linie <b>anklicken</b> wählt sie (sie wird hervorgehoben), <kbd>Entf</kbd> oder <b>Linie löschen</b> löscht sie; ein <b>Rechtsklick</b> auf eine Linie löscht sie gleich. <kbd>Strg+Z</kbd> oder <b>↶</b> nimmt die letzte Linie zurück, auch nach „Fertig“.</li>
-  <li>Umsehen beim Zeichnen: <b>rechts ziehen</b> dreht, das <b>Rad</b> zoomt, <b>mittlere Taste</b> oder <kbd>Umschalt</kbd> + rechts schiebt; <b>Draufsicht</b> sieht wieder senkrecht von oben. Neue Linien liegen dort, wo der Mauszeiger den Boden des untersten Geschosses trifft.</li>
+  <li>Umsehen beim Zeichnen: <b>rechts ziehen</b> dreht, das <b>Rad</b> zoomt, <b>mittlere Taste</b> oder <kbd>Umschalt</kbd> + rechts schiebt; <b>Draufsicht</b> sieht wieder senkrecht von oben. Neue Linien liegen dort, wo der Mauszeiger den Boden des untersten Geschosses trifft. Erdbau (Baugrube, Verfüllung) ist beim Zeichnen ausgeblendet, damit dieser Boden zu sehen ist; nach „Fertig“ ist er wieder da.</li>
   <li>Die Leiste zeigt Abschnitte, geschnittene Wände/Stützen je Geschoss und die Bauzeit.</li>
   <li><b>Arbeitskalender</b>: Bundesland für die gesetzlichen Feiertage (Vorgabe Berlin) oder „nur Mo–Fr“; dazu Schließzeiten wie Betriebsferien oder Weihnachten bis Neujahr. An diesen Tagen wird nicht gearbeitet, das Ende verschiebt sich.</li>
   <li><b>Leistungswerte</b>: Leistung je Kolonne und Arbeitstag, je Gewerk und Einheit (z. B. m²/Tag). Dauer = Menge ÷ Leistung ÷ Kolonnen. ↺ stellt die Vorgabe wieder her.</li></ol>
@@ -76,7 +76,7 @@ const HILFE_DE = `
   <li>Zellen markieren (Klick, <kbd>Umschalt</kbd>+Klick oder Ziehen; Klick auf den Spaltenkopf = ganze Spalte), <kbd>Strg+C</kbd> kopiert für Excel, <kbd>Strg+V</kbd> fügt aus Excel ein, <kbd>Strg+D</kbd> füllt nach unten, <kbd>Entf</kbd> leert. Jedes Einfügen ist ein Schritt für <kbd>Strg+Z</kbd>.</li>
   <li>Mehrere Zeilen wählen und <b>Gemeinsam ändern</b> (Dauer, Ist-Daten, eigene Spalte …). <b>CSV</b> lädt die sichtbare Tabelle für Excel herunter.</li></ul>
   <h4>3c · Takt: Regeln, Taktplan, Linienplan, Konflikte, Auslastung</h4>
-  <ul><li><b>Gewerkefolge (Regeln)</b>: Vorgänger, Art und Abstand je Gewerk, für alle Abschnitte und Geschosse auf einmal; Abstand in Arbeitstagen (AT) oder <b>Kalendertagen (KT)</b>, z. B. Estrich → Bodenbelag EA + 21 KT. Im Vorgänger-Feld geht auch <code>12+21 KT</code>.</li>
+  <ul><li><b>Gewerkefolge (Regeln)</b>: Vorgänger, Art und Abstand je Gewerk, für alle Abschnitte und Geschosse auf einmal; Abstand in Arbeitstagen (AT) oder <b>Kalendertagen (KT)</b>, z. B. Estrich → Bodenbelag EA + 21 KT. Im Vorgänger-Feld geht auch <code>12+21 KT</code>. Spalte <b>Darüber</b>: der Vorgänger liegt so viele Geschosse höher im selben Abschnitt (höchstens im obersten, das ihn hat); so warten Fassade und Fenster eines Geschosses auf die Decke zwei Geschosse darüber, die obersten Geschosse auf die oberste Decke. Findet sie oben nichts (oberstes Geschoss, ein Geschoss ohne Fenster), gilt eine Regel am selben Ort für denselben Vorgänger allein; gibt es keine, wirkt die Regel über Geschosse am selben Ort, mit ihrer Art und ihrem Abstand. Ändern oder löschen wie jede Regel; „+ Regel“ legt sie mit einer Zahl unter „Darüber“ wieder an. In der Gliederung nach Kostengruppe wartet das Paket der Fenster auf das Paket, das diese Decke enthält; in der groben Stufe (KG 300 zweistellig) liegen Fenster und Wände in einem Paket, dort wirkt die Regel nicht. Ein Paket ist ein Vorgang: die Fenster warten auf das ganze Paket, auch auf die Dachdecke, wenn sie darin liegt.</li>
   <li><b>Taktplan</b> (Standard): Zeilen = Taktbereiche (Gebäude · Geschoss · Bauabschnitt, der erste unten), Spalten = Wochen; jedes Kästchen in der Gewerkfarbe, mehrere Gewerke als Streifen; so laufen die Gewerke als Treppe durch das Gebäude. Rot umrandet = zwei Gewerke gleichzeitig am selben Ort, die senkrechte Linie ist der Stichtag. Zeigen nennt Gewerk, Ort, Anfang und Ende, ein Klick wählt den Vorgang. Lange Projekte rollen waagerecht, die Orte bleiben stehen.</li>
   <li><b>Linienplan</b> (Umschalter <b>Taktplan · Linienplan</b> im Fensterkopf, der Browser merkt die Wahl): jedes Gewerk als Linie durch Abschnitte und Geschosse; rot hinterlegt = zwei Gewerke gleichzeitig am selben Ort. <b>Konflikte rot</b> gilt für beide Ansichten.</li>
   <li><b>Auslastung</b>: Kolonnen je Gewerk und Woche, rot umrandet = mehr Pakete als Kolonnen. <b>Konflikte</b> melden nur, sie ändern nichts; Klick springt hin.</li></ul>
@@ -95,7 +95,7 @@ const HILFE_DE = `
   <li>Filme <b>im Browser</b> (schnell) oder als <b>Blender-Render-Auftrag</b> (.bat, volle Qualität).</li></ul>
   <h4>6 · Projekt speichern und öffnen</h4>
   <ul><li><b>Projekt speichern</b> (<kbd>Strg+S</kbd>) lädt eine Datei <code>*.bauablauf.json</code> herunter: Bauabschnitte, Takt, Kolonnen, Baubeginn, Änderungen an Vorgängen, Ist-Daten und Statusdatum, Basispläne, eigene Spalten und Spaltensätze, gemerkte Szenarien, Leistungswerte und Kalender.</li>
-  <li><b>Zwischenstand speichern</b> (☰, <kbd>Strg+Umschalt+S</kbd>) lädt eine nummerierte Kopie als Sicherung herunter, etwa <code>Projekt Stand 03 2026-12-07.bauablauf.json</code>. Die Nummer zählt in der Projektdatei weiter, auch auf einem anderen Rechner; die Arbeitsdatei behält ihren Namen.</li>
+  <li><b>Zwischenstand speichern</b> (☰, <kbd>Strg+Umschalt+S</kbd>) lädt eine nummerierte Kopie als Sicherung herunter, etwa <code>Projekt Stand 03 2026-12-07.bauablauf.json</code>. Die Nummer zählt in der Projektdatei weiter, auch auf einem anderen Rechner; die Arbeitsdatei behält ihren Namen. Dieser Browser merkt sich die letzte Nummer je Arbeitsdatei: öffnest du einen älteren Zwischenstand, zählt die Nummer von der höchsten weiter, die er für diese Datei kennt, auch wenn dazwischen andere Dateien offen waren. Ein anderer Browser oder ein geleerter Speicher kennt nur die Nummer in der Datei; dort kann eine Nummer noch einmal vorkommen.</li>
   <li><b>Projekt öffnen</b> liest so eine Datei wieder ein (rückgängig machbar). Gehört sie zu einem anderen Modell, fragt das Studio nach. Ihr Name wird der Name, unter dem <b>Speichern</b> danach herunterlädt; bei einem Zwischenstand ohne „Stand NN Datum“, so schreibt Speichern wieder die Arbeitsdatei. <b>Projekt speichern unter …</b> schlägt weiter den Namen des Modells vor.</li>
   <li>Alles bleibt auf diesem Rechner: nichts wird ins Internet geschickt. Der Stand wird zusätzlich im Browser gemerkt.</li>
   <li><b>DE | EN</b> im Menü ☰ schaltet die Sprache um.</li></ul>
@@ -107,7 +107,7 @@ const HILFE_EN = `
   <h3>How to work with Bauablauf-Studio</h3>
   <h4>0 · The interface</h4>
   <ul><li><b>Top bar</b>: ☰ (open project, save as, save checkpoint, language, settings, guide, about), the stations as tabs; on the right ↶ ↷ (<kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd>, on every station), save (<kbd>Ctrl+S</kbd>), presentation (<kbd>Esc</kbd> returns), light/dark, full screen.</li>
-  <li><b>Bars</b>: on the left model outline, scenarios, files; on the right properties, notes (model check, conflicts), guide (at its bottom: tips on or off), settings (appearance: the skin Standard, System OS, System MS or Architekt, which changes how things look, not which parts there are or their order; your own logo for the left bar; this project's trade colours, each trade with a colour field, eyedropper and reset). A symbol opens its window; the lock in the window head lets the next one stack below.</li>
+  <li><b>Bars</b>: on the left model outline, scenarios, files; on the right properties, notes (model check, conflicts), guide (at its bottom: tips on or off), settings (appearance: the skin Standard, System OS, System MS or Architekt, which changes how things look, not which parts there are or their order; your own logo for the left bar; this project's trade colours, each trade the plan colours, with a colour field, eyedropper and reset; left out are names that in the proposed plan come only from additional tasks such as „Baustelle“, unless they have an own colour; with an own schedule every task counts). A symbol opens its window; the lock in the window head lets the next one stack below.</li>
   <li>Each main window has its tools in the head; the rarer tools of the schedule are under <b>…</b>. The boxes in the right column fold and unfold with a click on their heading. On the station Filme the full-screen button in the window head shows the stage without the columns.</li></ul>
   <h4>1 · Model and preview</h4>
   <ul><li><b>▶</b> plays the construction sequence; the slider or a click into a timeline sets the cut-off date.</li>
@@ -115,9 +115,9 @@ const HILFE_EN = `
   <li><b>Colour</b>: status (green = in progress), construction section, trade group, trade (each trade in its trade colour as in the line-of-balance chart, the legend lists the model's trades). Mouse: left rotates, right pans, wheel zooms. Clicking an element selects it and its task.</li></ul>
   <h4>2 · Sections, crews, calendar, output rates</h4>
   <ol><li>Take the recommendation ★ or choose another split.</li>
-  <li>Or <b>✎ Draw cut lines</b>: top view of the lowest storey, direction <b>│</b> / <b>─</b> (key <kbd>R</kbd>), <b>click</b> sets, <b>drag</b> moves, <kbd>Esc</kbd> done.</li>
+  <li>Or <b>✎ Draw cut lines</b>: top view of the lowest storey, direction <b>│</b> / <b>─</b> (key <kbd>R</kbd>), <b>click</b> sets a line or picks it, <b>drag</b> moves; a click beside the building or <kbd>Esc</kbd> drops the pick, <kbd>Esc</kbd> without a pick is done. Mouse and keys are behind <b>?</b> in the toolbar.</li>
   <li>Deleting: <b>click</b> a line to pick it (it is highlighted), <kbd>Del</kbd> or <b>Delete line</b> deletes it; a <b>right click</b> on a line deletes it at once. <kbd>Ctrl+Z</kbd> or <b>↶</b> takes back the last line, also after “Done”.</li>
-  <li>Looking around while drawing: <b>right drag</b> turns, the <b>wheel</b> zooms, the <b>middle button</b> or <kbd>Shift</kbd> + right pans; <b>Top view</b> looks straight down again. New lines lie where the pointer meets the floor of the lowest storey.</li>
+  <li>Looking around while drawing: <b>right drag</b> turns, the <b>wheel</b> zooms, the <b>middle button</b> or <kbd>Shift</kbd> + right pans; <b>Top view</b> looks straight down again. New lines lie where the pointer meets the floor of the lowest storey. Earthworks (excavation, backfill) are hidden while drawing so that this floor shows; after “Done” they are back.</li>
   <li>The bar shows the sections, walls/columns cut per storey and the duration.</li>
   <li><b>Working calendar</b>: German state for the public holidays (default Berlin) or "Mon–Fri only"; plus closures such as company holidays or Christmas to New Year. No work is done on these days, so the end moves.</li>
   <li><b>Output rates</b>: output per crew and working day, per trade and unit (e.g. m²/day). Duration = quantity ÷ rate ÷ crews. ↺ restores the default.</li></ol>
@@ -138,7 +138,7 @@ const HILFE_EN = `
   <li>Select cells (click, <kbd>Shift</kbd>+click or drag; a click on the column header = the whole column), <kbd>Ctrl+C</kbd> copies for Excel, <kbd>Ctrl+V</kbd> pastes from Excel, <kbd>Ctrl+D</kbd> fills down, <kbd>Del</kbd> clears. Each paste is one step for <kbd>Ctrl+Z</kbd>.</li>
   <li>Select several rows and <b>Edit together</b> (duration, actuals, own column …). <b>CSV</b> downloads the visible table for Excel.</li></ul>
   <h4>3c · Takt: rules, takt plan, line of balance, conflicts, crew load</h4>
-  <ul><li><b>Trade sequence (rules)</b>: predecessor, type and lag per trade, for all sections and storeys at once; lag in working days (wd) or <b>calendar days (cd)</b>, e.g. screed → floor finish FS + 21 cd. The predecessor cell also takes <code>12+21 cd</code>.</li>
+  <ul><li><b>Trade sequence (rules)</b>: predecessor, type and lag per trade, for all sections and storeys at once; lag in working days (wd) or <b>calendar days (cd)</b>, e.g. screed → floor finish FS + 21 cd. The predecessor cell also takes <code>12+21 cd</code>. Column <b>Above</b>: the predecessor lies that many storeys higher in the same section (at most on the top storey that has it); so the façade and windows of a storey wait for the slab two storeys above, the top storeys for the top slab. Where it finds nothing above (top storey, a storey without windows), a same-spot rule for the same predecessor applies alone; without one, the rule over storeys acts on the spot with its own type and lag. Change or delete it like any rule; „+ Rule“ with a number under „Above“ adds it again. By cost group the windows' package waits for the package that holds that slab; at the coarse level (two-digit cost groups) windows and walls share a package and the rule has no effect. A package is one task: the windows wait for the whole package, the roof slab too if it lies in it.</li>
   <li><b>Takt plan</b> (default): rows = takt areas (building · storey · section, the first at the bottom), columns = weeks; each box in the trade colour, several trades as stripes; so the trades run as a stair through the building. Red frame = two trades at the same spot at the same time, the vertical line is the cut-off date. Pointing names trade, spot, start and end, a click selects the task. Long projects scroll sideways, the spots stay in place.</li>
   <li><b>Line of balance</b> (switch <b>Takt plan · Line of balance</b> in the window head, the browser keeps the choice): each trade as a line through sections and storeys; red = two trades at the same spot at the same time. <b>Conflicts in red</b> applies to both views.</li>
   <li><b>Crew load</b>: crews per trade and week, red frame = more packages than crews. <b>Conflicts</b> only report, they change nothing; a click jumps there.</li></ul>
@@ -157,7 +157,7 @@ const HILFE_EN = `
   <li>Films <b>in the browser</b> (fast) or as a <b>Blender render job</b> (.bat, full quality).</li></ul>
   <h4>6 · Save and open a project</h4>
   <ul><li><b>Save project</b> (<kbd>Ctrl+S</kbd>) downloads a file <code>*.bauablauf.json</code>: sections, takt, crews, start date, task changes, actuals and status date, baselines, own columns and column sets, remembered scenarios, output rates and calendar.</li>
-  <li><b>Save checkpoint</b> (☰, <kbd>Ctrl+Shift+S</kbd>) downloads a numbered copy as a backup, e.g. <code>Project Stand 03 2026-12-07.bauablauf.json</code>. The number counts on in the project file, also on another computer; the working file keeps its name.</li>
+  <li><b>Save checkpoint</b> (☰, <kbd>Ctrl+Shift+S</kbd>) downloads a numbered copy as a backup, e.g. <code>Project Stand 03 2026-12-07.bauablauf.json</code>. The number counts on in the project file, also on another computer; the working file keeps its name. This browser remembers the last number per working file: if you open an older checkpoint, the number counts on from the highest it knows for that file, also when other files were open in between. Another browser or a cleared storage knows only the number in the file; there a number can come again.</li>
   <li><b>Open project</b> reads such a file back (can be undone). If it belongs to another model, the studio asks first. Its name becomes the name <b>Save</b> downloads under from then on; for a checkpoint without „Stand NN date“, so saving writes the working file again. <b>Save project as …</b> still proposes the model's name.</li>
   <li>Everything stays on this computer: nothing is sent over the internet. The state is also kept in the browser.</li>
   <li><b>DE | EN</b> in the ☰ menu switches the language.</li></ul>
@@ -267,7 +267,7 @@ export const TEXTE = {
     "tp.kolonnen": "Kolonnen-Folgen",
     "tp.aufTitel": "Alle Gliederungsebenen aufklappen", "tp.zuTitel": "Alle zuklappen",
     "tp.undo": "Rückgängig (Strg+Z)", "tp.redo": "Wiederholen (Strg+Y)",
-    "tp.basis": "Basisplan festlegen", "tp.basisTitel": "Aktuellen Plan als Basisplan festlegen", "tp.basisWeg": "Basisplan löschen",
+    "tp.basisWeg": "Basisplan löschen",
     "tp.reset": "Änderungen verwerfen", "tp.resetTitel": "Alle Änderungen an Vorgängen verwerfen",
     "tp.import": "Import (.xml)",
     "tp.h.nr": "Nr.", "tp.h.indTitel": "Indikatoren", "tp.h.name": "Vorgangsname", "tp.h.dauer": "Dauer", "tp.h.anfang": "Anfang",
@@ -307,7 +307,6 @@ export const TEXTE = {
     "tp.stichtag": (d) => `Stichtag ${d}`,
     "tp.balkenTitel": (name, a, e, dauer, puffer) => `${name}\n${a} – ${e} · ${dauer} AT · Puffer ${puffer} AT\nZiehen: verschieben · rechtes Ende: Dauer`,
     "tp.verschoben": (gewerk, d) => `„${gewerk}“: Anfang nicht früher als ${d}. Früher geht nur, wenn die Vorgänger es zulassen.`,
-    "tp.basisGesetzt": "Basisplan festgelegt: graue Balken zeigen ab jetzt den Vergleich.",
     "tp.verworfen": "Alle Änderungen an Vorgängen verworfen.",
     "tp.importiert": (a, b) => `${a} Vorgänge erkannt, ${b} mit Änderungen übernommen.`,
 
@@ -414,10 +413,12 @@ export const TEXTE = {
     // algorithmic planning: rules, line of balance, crew load, conflicts
     "tp.kt": "KT", "ti.takt": "Takt", "box.regeln": "Gewerkefolge (Regeln)", "box.konflikte": "Konflikte",
     "st.konflikte": (n) => `${n} Konfl.`,
-    "rg.hinweis": "Die Folge gilt für alle Abschnitte und Geschosse auf einmal. Abstand in Arbeitstagen (AT) oder Kalendertagen (KT), z. B. Estrich → Bodenbelag: EA + 21 KT Trocknung.",
+    "rg.hinweis": "Die Folge gilt für alle Abschnitte und Geschosse auf einmal. Abstand in Arbeitstagen (AT) oder Kalendertagen (KT), z. B. Estrich → Bodenbelag: EA + 21 KT Trocknung. „Darüber“ reicht über Geschosse: Fassade und Fenster eines Geschosses warten auf die Decke zwei Geschosse darüber im selben Abschnitt, die obersten Geschosse auf die oberste Decke.",
+    "rg.darueber": "Darüber", "rg.darueberText": (n) => `${n} ${n === 1 ? "Geschoss" : "Geschosse"} darüber`, "rg.darueberTitel": "Geschosse darüber: 0 = am selben Ort; n = der Vorgänger n Geschosse höher im selben Bauabschnitt, höchstens im obersten Geschoss, das ihn hat",
     "rg.vor": "Vorgänger", "rg.nach": "Nachfolger", "rg.typ": "Art", "rg.abstand": "Abstand", "rg.at": "AT", "rg.kt": "KT",
     "rg.entfernen": "Regel entfernen", "rg.hinzu": "+ Regel", "rg.reset": "Alle Regeln auf Vorgabe",
     "rg.selbst": (g) => `„${g}“ kann nicht sein eigener Vorgänger sein.`,
+    "rg.doppelt": (v, g, n) => `Die Regel „${v}“ → „${g}“${n ? ` (${n} ${n === 1 ? "Geschoss" : "Geschosse"} darüber)` : " am selben Ort"} gibt es schon.`,
     "lp.titel": "Linienplan (Weg-Zeit)", "lp.hinweis": "Jedes Gewerk ist eine Linie durch Abschnitte und Geschosse; flache Linien = langsam, Kreuzungen = Überholen.",
     "lp.konflikte": "Konflikte rot", "tk.titel": "Taktplan", "tk.hinweis": "Je Taktbereich (Gebäude · Geschoss · Bauabschnitt) und Woche ein Kästchen in der Gewerkfarbe; so laufen die Gewerke als Treppe durch das Gebäude.", "tk.ansicht": "Ansicht", "tk.taktplan": "Taktplan", "tk.linienplan": "Linienplan",
     "al.titel": "Auslastung: Kolonnen je Gewerk und Woche", "al.gewerk": "Gewerk", "al.kol": "Kol.",
@@ -477,9 +478,10 @@ export const TEXTE = {
     "3d.wachsen": "Wände wachsen", "3d.linien": "Schnittlinien",
     "3d.senkrecht": "senkrecht", "3d.senkrechtTitel": "senkrechte Linie (konstantes x)",
     "3d.waagrecht": "waagrecht", "3d.waagrechtTitel": "waagrechte Linie (konstantes y)",
-    "3d.zeichenHilfe": "Klick = setzen oder Linie wählen · Ziehen = verschieben · <kbd>Entf</kbd>/Rechtsklick = löschen · <kbd>R</kbd> Richtung · <kbd>Esc</kbd> fertig",
+    "3d.zeichenHilfe": "Klick = setzen oder Linie wählen · Klick neben das Gebäude oder <kbd>Esc</kbd> = Auswahl aufheben · Ziehen = verschieben · <kbd>Entf</kbd>/Rechtsklick = löschen · <kbd>R</kbd> Richtung · <kbd>Esc</kbd> ohne Auswahl = fertig",
     "3d.linieLoeschen": "Linie löschen", "3d.linieLoeschenTitel": "die gewählte Schnittlinie löschen (Entf)",
     "3d.zeichenNavi": "rechts ziehen = drehen · Rad = zoomen · Mitte oder Umschalt + rechts = schieben",
+    "3d.zeichenHilfeTitel": "Maus und Tasten beim Zeichnen",
     "3d.draufsicht": "Draufsicht", "3d.draufsichtTitel": "wieder senkrecht von oben auf das Gebäude sehen",
     "3d.fertig": "Fertig", "3d.abspielen": "Abspielen",
     "3d.grundriss": (g) => `Grundriss-Schnitt ${g}`,
@@ -525,7 +527,7 @@ export const TEXTE = {
     "tipp.station.terminplan.kurz": "Vorgänge, Dauern und Abhängigkeiten wie in MS Project",
     "tipp.station.terminplan.lang": "Der Terminplan entsteht aus Modell, Abschnitten und Regeln; Dauern, Vorgänger und Anfänge lassen sich von Hand ändern. Der kritische Weg ist rot, ein Basisplan grau. Im Spaltensatz Soll-Ist werden Ist-Daten erfasst, Export und Import gehen über MS Project XML und CSV.",
     "tipp.station.takt.kurz": "Gewerkefolge, Taktplan, Linienplan, Auslastung und Konflikte",
-    "tipp.station.takt.lang": "Der Taktplan zeigt je Taktbereich und Woche ein Kästchen in der Gewerkfarbe, der Linienplan (Umschalter im Fensterkopf) jedes Gewerk als Linie durch Abschnitte und Geschosse. Die Gewerkefolge legt Vorgänger und Abstände für alle Orte auf einmal fest. Auslastung und Konflikte melden zu viele Pakete oder zwei Gewerke am selben Ort; sie ändern nichts.",
+    "tipp.station.takt.lang": "Der Taktplan zeigt je Taktbereich und Woche ein Kästchen in der Gewerkfarbe, der Linienplan (Umschalter im Fensterkopf) jedes Gewerk als Linie durch Abschnitte und Geschosse. Die Gewerkefolge legt Vorgänger und Abstände für alle Orte auf einmal fest, auch über Geschosse: Fenster warten auf die Decke zwei Geschosse darüber. Auslastung und Konflikte melden zu viele Pakete oder zwei Gewerke am selben Ort; sie ändern nichts.",
     "tipp.station.mengen.kurz": "Mengen aus dem Modell, je Position, Gewerk, Geschoss oder Abschnitt",
     "tipp.station.mengen.lang": "Die Mengen kommen aus dem IFC-Modell und lassen sich bis zum einzelnen Bauteil aufklappen. Der Leistungsstand zeigt, wie viel bis zum Stichtag gebaut ist. Ein Klick markiert die Bauteile im 3D; als CSV gehen die Listen weiter, etwa ins LV.",
     "tipp.station.kosten.kurz": "Kosten je Vorgang, S-Kurve, Soll und Ist zum Stichtag",
@@ -576,7 +578,7 @@ export const TEXTE = {
     "tipp.baustein.ansichtKnoepfe.kurz": "Die 3D-Ansichten als Knöpfe",
     "tipp.baustein.abspielen.kurz": "Spielt den Bauablauf ab oder hält ihn an",
     "tipp.baustein.springe.kurz": "Springt zu einer Station",
-    "tipps.alle": "Alle Tipps", "tipps.mehr": "mehr …", "tipps.keineMehr": "Keine Tipps mehr", "tipps.ausGemacht": "Tipps sind aus. Wieder einschalten: unten in der Anleitung.", "ei.titel": "Einstellungen", "ei.darstellung": "Darstellung", "ei.skin": "Skin", "ei.skinText": "Wie das Programm aussieht: Schrift, Ecken, Linien und Auswahlfarbe. Jeder Skin hat dieselben Teile in derselben Anordnung und Hell und Dunkel; er färbt auch den Rahmen um; seine Schrift kann Texte breiter oder schmaler machen und damit, was daneben steht. Gemerkt in diesem Browser.", "ei.logo": "Eigenes Logo", "ei.logoText": "Ersetzt das Logo unten in der linken Leiste. Es steht linksbündig und so breit wie die eingeklappte Leiste; ausgeklappt steht der Text daneben, wenn einer eingetragen ist. Gemerkt in diesem Browser, für jedes Projekt.", "ei.logoWaehlen": "Logo wählen …", "ei.logoStandard": "Standard-Logo", "ei.logoNeben": "Text daneben", "ei.logoNebenLeer": "kein Text", "ei.logoKeins": "Standard-Logo (learnbymaking)", "ei.logoArt": "Bitte ein Bild wählen: PNG, JPG, SVG oder WebP.", "ei.logoGross": "Das Bild ist zu groß (höchstens {0} KB).", "ei.logoVoll": "Der Browser konnte das Logo nicht speichern.", "ei.tipps": "Tipps zeigen", "ei.tippsText": "kurz beim Zeigen auf Stationen und Bausteine, und einmal beim ersten Besuch jeder Station", "ei.wieder": "Alle Tipps wieder zeigen", "ei.wiederGemacht": "Die Tipps zum ersten Besuch kommen wieder.", "ei.schliessen": "Schließen", "ei.farben": "Gewerkfarben", "ei.farbenText": "Die Farbe je Gewerk in Taktplan, Linienplan, Auslastung, 3D (Farbe „Gewerk“) und den Legenden. Eine eigene Farbe gehört zu diesem Projekt und wird mit ihm gespeichert; ↶ nimmt sie zurück.", "ei.farbeVon": "Farbe von {0}", "ei.pipette": "Pipette", "ei.pipetteTitel": "Eine Farbe vom Bildschirm aufnehmen", "ei.farbeZurueck": "Zurücksetzen", "ei.farbeZurueckTitel": "Zurück zur Standardfarbe {0}", "ei.farbenAlle": "Alle zurücksetzen",
+    "tipps.alle": "Alle Tipps", "tipps.mehr": "mehr …", "tipps.keineMehr": "Keine Tipps mehr", "tipps.ausGemacht": "Tipps sind aus. Wieder einschalten: unten in der Anleitung.", "ei.titel": "Einstellungen", "ei.darstellung": "Darstellung", "ei.skin": "Skin", "ei.skinText": "Wie das Programm aussieht: Schrift, Ecken, Linien und Auswahlfarbe. Jeder Skin hat dieselben Teile in derselben Anordnung und Hell und Dunkel; er färbt auch den Rahmen um; seine Schrift kann Texte breiter oder schmaler machen und damit, was daneben steht. Gemerkt in diesem Browser.", "ei.logo": "Eigenes Logo", "ei.logoText": "Ersetzt das Logo unten in der linken Leiste. Es steht linksbündig und so breit wie die eingeklappte Leiste; ausgeklappt steht der Text daneben, wenn einer eingetragen ist. Gemerkt in diesem Browser, für jedes Projekt.", "ei.logoWaehlen": "Logo wählen …", "ei.logoStandard": "Standard-Logo", "ei.logoNeben": "Text daneben", "ei.logoNebenLeer": "kein Text", "ei.logoKeins": "Standard-Logo (learnbymaking)", "ei.logoArt": "Bitte ein Bild wählen: PNG, JPG, SVG oder WebP.", "ei.logoGross": "Das Bild ist zu groß (höchstens {0} KB).", "ei.logoVoll": "Der Browser konnte das Logo nicht speichern.", "ei.tipps": "Tipps zeigen", "ei.tippsText": "kurz beim Zeigen auf Stationen und Bausteine, und einmal beim ersten Besuch jeder Station", "ei.wieder": "Alle Tipps wieder zeigen", "ei.wiederGemacht": "Die Tipps zum ersten Besuch kommen wieder.", "ei.farben": "Gewerkfarben", "ei.farbenText": "Die Farbe je Gewerk in Taktplan, Linienplan, Auslastung, 3D (Farbe „Gewerk“) und den Legenden. Eine eigene Farbe gehört zu diesem Projekt und wird mit ihm gespeichert; ↶ nimmt sie zurück.", "ei.farbeVon": "Farbe von {0}", "ei.pipette": "Pipette", "ei.pipetteTitel": "Eine Farbe vom Bildschirm aufnehmen", "ei.farbeZurueck": "Zurücksetzen", "ei.farbeZurueckTitel": "Zurück zur Standardfarbe {0}", "ei.farbenAlle": "Alle zurücksetzen",
     "st.wo": (n) => `${n} Wo.`, "st.ba": (n) => `${n} BA`, "st.vorg": (n) => `${n} Vorg.`, "st.pos": (n) => `${n} Pos.`,
     "st.bauteile": (n) => `${n} Bauteile`,
     "ti.terminplan": "Terminplan", "ti.mengen": "Mengen", "ti.anleitung": "Anleitung",
@@ -690,7 +692,7 @@ export const TEXTE = {
     "tp.kolonnen": "Crew links",
     "tp.aufTitel": "Expand all outline levels", "tp.zuTitel": "Collapse all",
     "tp.undo": "Undo (Ctrl+Z)", "tp.redo": "Redo (Ctrl+Y)",
-    "tp.basis": "Set baseline", "tp.basisTitel": "Keep the current plan as the baseline", "tp.basisWeg": "Clear baseline",
+    "tp.basisWeg": "Clear baseline",
     "tp.reset": "Discard changes", "tp.resetTitel": "Discard all changes to tasks",
     "tp.import": "Import (.xml)",
     "tp.h.nr": "ID", "tp.h.indTitel": "Indicators", "tp.h.name": "Task name", "tp.h.dauer": "Duration", "tp.h.anfang": "Start",
@@ -730,7 +732,6 @@ export const TEXTE = {
     "tp.stichtag": (d) => `Cut-off ${d}`,
     "tp.balkenTitel": (name, a, e, dauer, puffer) => `${name}\n${a} – ${e} · ${dauer} wd · float ${puffer} wd\nDrag: move · right end: duration`,
     "tp.verschoben": (gewerk, d) => `"${gewerk}": start no earlier than ${d}. Earlier only works if the predecessors allow it.`,
-    "tp.basisGesetzt": "Baseline set: grey bars show the comparison from now on.",
     "tp.verworfen": "All changes to tasks discarded.",
     "tp.importiert": (a, b) => `${a} tasks recognised, ${b} with changes taken over.`,
 
@@ -835,10 +836,12 @@ export const TEXTE = {
 
     "tp.kt": "cd", "ti.takt": "Takt", "box.regeln": "Trade sequence (rules)", "box.konflikte": "Conflicts",
     "st.konflikte": (n) => `${n} confl.`,
-    "rg.hinweis": "The sequence applies to all sections and storeys at once. Lag in working days (wd) or calendar days (cd), e.g. screed → floor finish: FS + 21 cd drying.",
+    "rg.hinweis": "The sequence applies to all sections and storeys at once. Lag in working days (wd) or calendar days (cd), e.g. screed → floor finish: FS + 21 cd drying. \"Above\" reaches over storeys: the façade and windows of a storey wait for the slab two storeys above in the same section, the top storeys for the top slab.",
+    "rg.darueber": "Above", "rg.darueberText": (n) => `${n} ${n === 1 ? "storey" : "storeys"} above`, "rg.darueberTitel": "Storeys above: 0 = on the same spot; n = the predecessor n storeys higher in the same section, at most on the top storey that has it",
     "rg.vor": "Predecessor", "rg.nach": "Successor", "rg.typ": "Type", "rg.abstand": "Lag", "rg.at": "wd", "rg.kt": "cd",
     "rg.entfernen": "Remove rule", "rg.hinzu": "+ Rule", "rg.reset": "All rules to default",
     "rg.selbst": (g) => `"${g}" cannot be its own predecessor.`,
+    "rg.doppelt": (v, g, n) => `The rule "${v}" → "${g}"${n ? ` (${n} ${n === 1 ? "storey" : "storeys"} above)` : " on the same spot"} exists already.`,
     "lp.titel": "Line of balance (location–time)", "lp.hinweis": "Each trade is a line through sections and storeys; flat lines = slow, crossings = overtaking.",
     "lp.konflikte": "Conflicts in red", "tk.titel": "Takt plan", "tk.hinweis": "One box per takt area (building · storey · section) and week in the trade colour; the trades run as a stair through the building.", "tk.ansicht": "View", "tk.taktplan": "Takt plan", "tk.linienplan": "Line of balance",
     "al.titel": "Crew load per trade and week", "al.gewerk": "Trade", "al.kol": "Crews",
@@ -896,9 +899,10 @@ export const TEXTE = {
     "3d.wachsen": "Walls grow", "3d.linien": "Cut lines",
     "3d.senkrecht": "vertical", "3d.senkrechtTitel": "vertical line (constant x)",
     "3d.waagrecht": "horizontal", "3d.waagrechtTitel": "horizontal line (constant y)",
-    "3d.zeichenHilfe": "Click = set or pick a line · drag = move · <kbd>Del</kbd>/right click = delete · <kbd>R</kbd> direction · <kbd>Esc</kbd> done",
+    "3d.zeichenHilfe": "Click = set or pick a line · click beside the building or <kbd>Esc</kbd> = drop the pick · drag = move · <kbd>Del</kbd>/right click = delete · <kbd>R</kbd> direction · <kbd>Esc</kbd> without a pick = done",
     "3d.linieLoeschen": "Delete line", "3d.linieLoeschenTitel": "delete the picked cut line (Del)",
     "3d.zeichenNavi": "right drag = turn · wheel = zoom · middle or Shift + right = pan",
+    "3d.zeichenHilfeTitel": "Mouse and keys while drawing",
     "3d.draufsicht": "Top view", "3d.draufsichtTitel": "look straight down on the building again",
     "3d.fertig": "Done", "3d.abspielen": "Play",
     "3d.grundriss": (g) => `Plan cut ${g}`,
@@ -942,7 +946,7 @@ export const TEXTE = {
     "tipp.station.terminplan.kurz": "Tasks, durations and dependencies like in MS Project",
     "tipp.station.terminplan.lang": "The schedule comes from the model, the sections and the rules; durations, predecessors and starts can be changed by hand. The critical path is red, a baseline grey. The column set Planned/actual records actual data, and export and import use MS Project XML and CSV.",
     "tipp.station.takt.kurz": "Trade sequence, takt plan, line of balance, crew load and conflicts",
-    "tipp.station.takt.lang": "The takt plan shows a box per takt area and week in the trade colour, the line of balance (switch in the window head) each trade as a line through sections and storeys. The trade sequence sets predecessors and lags for all places at once. Crew load and conflicts report too many work packages or two trades in one place; they change nothing.",
+    "tipp.station.takt.lang": "The takt plan shows a box per takt area and week in the trade colour, the line of balance (switch in the window head) each trade as a line through sections and storeys. The trade sequence sets predecessors and lags for all places at once, also over storeys: windows wait for the slab two storeys above. Crew load and conflicts report too many work packages or two trades in one place; they change nothing.",
     "tipp.station.mengen.kurz": "Quantities from the model, by item, trade, storey or section",
     "tipp.station.mengen.lang": "Quantities come from the IFC model and expand down to the single element. Progress shows how much is built by the key date. A click highlights the elements in 3D; as CSV the lists go on, for example into the bill of quantities.",
     "tipp.station.kosten.kurz": "Costs per task, S-curve, planned and actual on the key date",
@@ -993,7 +997,7 @@ export const TEXTE = {
     "tipp.baustein.ansichtKnoepfe.kurz": "The 3D views as buttons",
     "tipp.baustein.abspielen.kurz": "Plays or pauses the construction sequence",
     "tipp.baustein.springe.kurz": "Jumps to a station",
-    "tipps.alle": "All tips", "tipps.mehr": "more …", "tipps.keineMehr": "No more tips", "tipps.ausGemacht": "Tips are off. To turn them on again: at the bottom of the guide.", "ei.titel": "Settings", "ei.darstellung": "Appearance", "ei.skin": "Skin", "ei.skinText": "How the program looks: font, corners, lines and selection colour. Every skin has the same parts in the same arrangement, and light and dark; it also recolours the frame; its font may make texts wider or narrower and with them what stands next to them. Kept in this browser.", "ei.logo": "Your logo", "ei.logoText": "Replaces the logo at the bottom of the left bar. It stands left-aligned and as wide as the folded bar; unfolded, the text stands next to it if there is one. Kept in this browser, for every project.", "ei.logoWaehlen": "Choose a logo …", "ei.logoStandard": "Default logo", "ei.logoNeben": "Text next to it", "ei.logoNebenLeer": "no text", "ei.logoKeins": "Default logo (learnbymaking)", "ei.logoArt": "Please choose an image: PNG, JPG, SVG or WebP.", "ei.logoGross": "The image is too large (at most {0} KB).", "ei.logoVoll": "The browser could not store the logo.", "ei.tipps": "Show tips", "ei.tippsText": "briefly when pointing at stations and building blocks, and once on the first visit of each station", "ei.wieder": "Show all tips again", "ei.wiederGemacht": "The first-visit tips will come again.", "ei.schliessen": "Close", "ei.farben": "Trade colours", "ei.farbenText": "The colour of each trade in the takt plan, the line-of-balance chart, the crew load, the 3D view (colour “Trade”) and the legends. An own colour belongs to this project and is saved with it; ↶ takes it back.", "ei.farbeVon": "Colour of {0}", "ei.pipette": "Eyedropper", "ei.pipetteTitel": "Pick a colour from the screen", "ei.farbeZurueck": "Reset", "ei.farbeZurueckTitel": "Back to the standard colour {0}", "ei.farbenAlle": "Reset all",
+    "tipps.alle": "All tips", "tipps.mehr": "more …", "tipps.keineMehr": "No more tips", "tipps.ausGemacht": "Tips are off. To turn them on again: at the bottom of the guide.", "ei.titel": "Settings", "ei.darstellung": "Appearance", "ei.skin": "Skin", "ei.skinText": "How the program looks: font, corners, lines and selection colour. Every skin has the same parts in the same arrangement, and light and dark; it also recolours the frame; its font may make texts wider or narrower and with them what stands next to them. Kept in this browser.", "ei.logo": "Your logo", "ei.logoText": "Replaces the logo at the bottom of the left bar. It stands left-aligned and as wide as the folded bar; unfolded, the text stands next to it if there is one. Kept in this browser, for every project.", "ei.logoWaehlen": "Choose a logo …", "ei.logoStandard": "Default logo", "ei.logoNeben": "Text next to it", "ei.logoNebenLeer": "no text", "ei.logoKeins": "Default logo (learnbymaking)", "ei.logoArt": "Please choose an image: PNG, JPG, SVG or WebP.", "ei.logoGross": "The image is too large (at most {0} KB).", "ei.logoVoll": "The browser could not store the logo.", "ei.tipps": "Show tips", "ei.tippsText": "briefly when pointing at stations and building blocks, and once on the first visit of each station", "ei.wieder": "Show all tips again", "ei.wiederGemacht": "The first-visit tips will come again.", "ei.farben": "Trade colours", "ei.farbenText": "The colour of each trade in the takt plan, the line-of-balance chart, the crew load, the 3D view (colour “Trade”) and the legends. An own colour belongs to this project and is saved with it; ↶ takes it back.", "ei.farbeVon": "Colour of {0}", "ei.pipette": "Eyedropper", "ei.pipetteTitel": "Pick a colour from the screen", "ei.farbeZurueck": "Reset", "ei.farbeZurueckTitel": "Back to the standard colour {0}", "ei.farbenAlle": "Reset all",
     "st.wo": (n) => `${n} wk`, "st.ba": (n) => `${n} sec.`, "st.vorg": (n) => `${n} tasks`, "st.pos": (n) => `${n} items`,
     "st.bauteile": (n) => `${n} elements`,
     "ti.terminplan": "Schedule", "ti.mengen": "Quantities", "ti.anleitung": "Guide",

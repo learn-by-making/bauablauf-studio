@@ -25,7 +25,7 @@ export function fugenAnwenden() {
 }
 
 /** das Maß in die Grenzen bringen */
-export const fugenMass = (px, min, max) => Math.round(Math.max(min, Math.min(Math.max(min, max), px)));
+const fugenMass = (px, min, max) => Math.round(Math.max(min, Math.min(Math.max(min, max), px)));
 
 export function fuge({ achse, variable, ziel, richtung = 1, min = 120, max = () => Infinity, name }) {
   const x = achse === "x", el = document.createElement("div");

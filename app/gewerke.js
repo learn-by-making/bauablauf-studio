@@ -3,7 +3,8 @@
 // The work steps (Arbeitsstufen) in the order of work on one storey: name, group (Rohbau, Hülle, TGA,
 // Innenausbau), predecessors on the same section and storey, trade colour. The 17 trades of today
 // (gewerk: true) also carry their output rate per unit (leistung) and, where it differs, their
-// predecessors in the plan by trade (nachGewerk).
+// predecessors in the plan by trade (nachGewerk). darueber: predecessors on a storey above, {step: n storeys}
+// in the same section, at most the highest storey of the section that has that step (both plans).
 
 export const GRUPPEN = ["Rohbau", "Hülle", "TGA", "Innenausbau"];
 
@@ -16,18 +17,18 @@ export const STUFEN = [
   {"name": "Verfüllung", "gruppe": "Rohbau", "nach": ["Abdichtung (Bauwerk)"], "farbe": "#bbaa99"},
   {"name": "Mauerwerk (nichttragend)", "gruppe": "Rohbau", "nach": ["Rohbau Wände und Stützen", "Rohbau Decken"], "farbe": "#aa5555"},
   {"name": "Dach", "gruppe": "Hülle", "nach": ["Rohbau Decken"], "farbe": "#eda100", "gewerk": true, "leistung": {"m²": 150}},
-  {"name": "Dachabdichtung", "gruppe": "Rohbau", "nach": ["Rohbau Decken", "Dach"], "farbe": "#663377"},
-  {"name": "Dachbegrünung", "gruppe": "Rohbau", "nach": ["Dachabdichtung"], "farbe": "#99bb66"},
-  {"name": "Fassade und Fenster", "gruppe": "Hülle", "nach": ["Rohbau Decken", "Mauerwerk (nichttragend)"], "farbe": "#e87ba4", "gewerk": true, "leistung": {"St": 8, "m²": 40}, "nachGewerk": ["Rohbau Decken"]},
-  {"name": "Klempner", "gruppe": "Rohbau", "nach": ["Dachabdichtung", "Fassade und Fenster"], "farbe": "#33bbff"},
+  {"name": "Dachabdichtung", "gruppe": "Hülle", "nach": ["Rohbau Decken", "Dach"], "farbe": "#663377"},
+  {"name": "Dachbegrünung", "gruppe": "Hülle", "nach": ["Dachabdichtung"], "farbe": "#99bb66"},
+  {"name": "Fassade und Fenster", "gruppe": "Hülle", "nach": ["Rohbau Decken", "Mauerwerk (nichttragend)"], "farbe": "#e87ba4", "gewerk": true, "leistung": {"St": 8, "m²": 40}, "nachGewerk": ["Rohbau Decken"], "darueber": {"Rohbau Decken": 2}},
+  {"name": "Klempner", "gruppe": "Hülle", "nach": ["Dachabdichtung", "Fassade und Fenster"], "farbe": "#33bbff"},
   {"name": "WDVS / Außenputz", "gruppe": "Hülle", "nach": ["Fassade und Fenster"], "farbe": "#ccaa66"},
   {"name": "Fassadenbekleidung", "gruppe": "Hülle", "nach": ["Fassade und Fenster"], "farbe": "#008300", "gewerk": true, "leistung": {"m²": 35, "St": 10}},
   {"name": "Sonnenschutz", "gruppe": "Hülle", "nach": ["WDVS / Außenputz", "Fassadenbekleidung"], "farbe": "#ee9977"},
   {"name": "Lüftung", "gruppe": "TGA", "nach": ["Fassade und Fenster"], "farbe": "#7b4fc9", "gewerk": true, "leistung": {"m": 35, "St": 20}},
   {"name": "Heizung/Sanitär Rohinstallation", "gruppe": "TGA", "nach": ["Fassade und Fenster"], "farbe": "#8a5a2b", "gewerk": true, "leistung": {"m": 60, "St": 15}},
   {"name": "Elektro Rohinstallation", "gruppe": "TGA", "nach": ["Fassade und Fenster"], "farbe": "#0a8ea0", "gewerk": true, "leistung": {"m": 80, "St": 30}},
-  {"name": "Aufzug", "gruppe": "Hülle", "nach": ["Fassade und Fenster", "Elektro Rohinstallation"], "farbe": "#445500"},
-  {"name": "Innenputz", "gruppe": "TGA", "nach": ["Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation"], "farbe": "#bb99bb"},
+  {"name": "Aufzug", "gruppe": "TGA", "nach": ["Fassade und Fenster", "Elektro Rohinstallation"], "farbe": "#445500"},
+  {"name": "Innenputz", "gruppe": "Innenausbau", "nach": ["Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation"], "farbe": "#bb99bb"},
   {"name": "Trockenbau", "gruppe": "Innenausbau", "nach": ["Lüftung", "Heizung/Sanitär Rohinstallation", "Elektro Rohinstallation"], "farbe": "#c0392b", "gewerk": true, "leistung": {"m²": 25}},
   {"name": "Estrich", "gruppe": "Innenausbau", "nach": ["Trockenbau", "Innenputz", "Abdichtung (Bauwerk)"], "farbe": "#5b6f84", "gewerk": true, "leistung": {"m²": 90}, "nachGewerk": ["Trockenbau"]},
   {"name": "Fliesen", "gruppe": "Innenausbau", "nach": ["Estrich"], "farbe": "#b5a000", "gewerk": true, "leistung": {"m²": 20}},

@@ -1,4 +1,4 @@
-// Exchange with LV-Studio (lv-studio-v2/docs/bauablauf-4d-anschluss.md, "Soll-Ist und Kosten"):
+// Exchange with LV-Studio (LV-Studio's docs/bauablauf-4d-anschluss.md, "Soll-Ist und Kosten"):
 // lvstudio-lv/1 with lvs[].auftrag and mengenzeilen[].anteil, the baseline in bauablauf-plan/1,
 // the Leistungsmeldung in bauablauf-kosten/1, and lvstudio-fruehester-beginn/1.
 //   node --test tests/*.test.mjs

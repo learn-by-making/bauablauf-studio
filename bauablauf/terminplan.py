@@ -26,7 +26,7 @@ import ifcopenshell.api.sequence
 import ifcopenshell.util.date
 import ifcopenshell.util.element
 
-from .gewerke import FARBE
+from .gewerke import FARBE, LOS_STUFE
 from .modell import PSET_BAUTEIL, elemente
 from .projekt import Vorgang
 
@@ -167,7 +167,9 @@ def aus_plan(f: ifcopenshell.file, plan: dict) -> ifcopenshell.entity_instance:
 def eigene_farbe(gewerk: str, farben: dict | None) -> str | None:
     """The project's own colour of a trade from the plan's ``farben`` (#rrggbb), or None: only for a trade
     with a trade colour of its own (gewerke.py) whose colour in the plan differs from it. Written as
-    ``LVS_Vorgang.Farbe``, so the film (--farbe=gewerk) shows the colours set in the app."""
+    ``LVS_Vorgang.Farbe``, so the film (--farbe=gewerk) shows the colours set in the app. A task named after a lot
+    of one work step („Fenster“, gewerke.LOS_STUFE) counts as that step, as in the film."""
+    gewerk = gewerk if gewerk in FARBE else LOS_STUFE.get(gewerk, gewerk)
     standard = FARBE.get(gewerk)
     farbe = (farben or {}).get(gewerk)
     if not standard or not isinstance(farbe, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", farbe):

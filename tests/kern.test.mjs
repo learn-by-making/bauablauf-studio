@@ -16,7 +16,7 @@ test("Kern läuft ohne Browser, Vorgabe Berlin", () => {
   const k = ohneZusatz(neuerKern());
   assert.equal(k.fehler, null);
   assert.equal(k.zustand.kalender.bundesland, "BE");
-  assert.equal(k.plan.ende, "2028-02-02");   // T7: was 2027-09-13
+  assert.equal(k.plan.ende, "2028-02-02");   // with the fit-out rates as termine.py and the drying gaps; before them 2027-09-13
   assert.equal(k.isoBei(0), "2027-03-01");
   assert.equal(k.tagBei("2027-03-09"), 5);    // 8 March is Frauentag in Berlin
   assert.equal(k.freiGrund("2027-03-26"), "Karfreitag");
@@ -42,7 +42,7 @@ test("Leistungswerte: Befehl ändert die Dauer, Vorgabe stellt zurück", () => {
   const k = neuerKern();
   const tb = () => k.plan.vorgaenge.filter((v) => v.gewerk === "Trockenbau").reduce((s, v) => s + v.dauer, 0);
   const vorher = tb();
-  assert.deepEqual(k.leistungVon("Trockenbau", "m²"), { wert: 25, vorgabe: 25, geaendert: false });   // T7: rate as termine.py, was 45
+  assert.deepEqual(k.leistungVon("Trockenbau", "m²"), { wert: 25, vorgabe: 25, geaendert: false });   // rate as termine.py, before 45
   k.setzeLeistung("Trockenbau", "m²", 90);
   assert.deepEqual(k.leistungVon("Trockenbau", "m²"), { wert: 90, vorgabe: 25, geaendert: true });
   assert.ok(tb() < vorher);

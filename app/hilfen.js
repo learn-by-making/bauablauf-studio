@@ -20,7 +20,7 @@ const h = (html) => { const x = document.createElement("template"); x.innerHTML 
 // ---- Schalter ------------------------------------------------------------------------------------
 const MERKER = "bauablauf-studio:tipps";
 /** { aus, gesehen[] } aus dem Browser */
-export function tippsSchalter() {
+function tippsSchalter() {
   try { const s = JSON.parse(localStorage.getItem(MERKER)); return { aus: !!s?.aus, gesehen: Array.isArray(s?.gesehen) ? s.gesehen : [] }; }
   catch { return { aus: false, gesehen: [] }; }
 }

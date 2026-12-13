@@ -1,5 +1,5 @@
-"""Write app/gewerke.js from bauablauf/gewerke.py: the work steps with group, predecessors, output rates
-and colour, as an ES module for the app (engine.js imports it). The file is generated; change
+"""Write app/gewerke.js from bauablauf/gewerke.py: the work steps with group, predecessors, output rates,
+colour and the predecessors on a storey above (darueber), as an ES module for the app (engine.js imports it). The file is generated; change
 bauablauf/gewerke.py and run this script again. tests/test_gewerke.py reports a stale file.
 
     python scripts/gewerke_js.py
@@ -26,6 +26,8 @@ def _stufe(s: gewerke.Stufe) -> str:
         d["leistung"] = s.leistung
         if s.nach_gewerk is not None:
             d["nachGewerk"] = list(s.nach_gewerk)
+    if s.darueber:
+        d["darueber"] = dict(s.darueber)
     return "  " + json.dumps(d, ensure_ascii=False) + ","
 
 
@@ -37,7 +39,8 @@ def text() -> str:
         "// The work steps (Arbeitsstufen) in the order of work on one storey: name, group (Rohbau, Hülle, TGA,",
         "// Innenausbau), predecessors on the same section and storey, trade colour. The 17 trades of today",
         "// (gewerk: true) also carry their output rate per unit (leistung) and, where it differs, their",
-        "// predecessors in the plan by trade (nachGewerk).",
+        "// predecessors in the plan by trade (nachGewerk). darueber: predecessors on a storey above, {step: n storeys}",
+        "// in the same section, at most the highest storey of the section that has that step (both plans).",
         "",
         f"export const GRUPPEN = {json.dumps(list(gewerke.GRUPPEN), ensure_ascii=False)};",
         "",

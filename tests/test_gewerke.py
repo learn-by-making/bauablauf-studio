@@ -1,7 +1,7 @@
 """Checks the one list of work steps and trades (bauablauf/gewerke.py): every step has a name, group,
 predecessors and colour; names and colours are unique; every predecessor is a step; the 17 trades of today
 stand in it in today's order, with today's groups, predecessors and output rates; each of them has a fallback
-row in the catalogue; a new step's group is the one the app derives; and the catalogue and the analysis take
+row in the catalogue; a new step's group is the one of its work (GRUPPEN_NEU); and the catalogue and the analysis take
 their lists from it.
 
     pwsh -NoProfile -File scripts\\blender-einzeln.ps1 --python tests\\test_gewerke.py
@@ -72,15 +72,16 @@ STUFEN_HEUTE = [
 ]
 
 
-def gruppe_wie_die_app(name, gruppe_alt, nach, gesehen=None):
-    """app/engine.js faecher (gruppeVon): the trade's own group, else the first predecessor's that has one, else Rohbau."""
-    gesehen = set() if gesehen is None else gesehen
-    if name in gruppe_alt:
-        return gruppe_alt[name]
-    if name in gesehen:
-        return ""
-    gesehen.add(name)
-    return next((g for g in (gruppe_wie_die_app(v, gruppe_alt, nach, gesehen) for v in nach.get(name, [])) if g), "") or "Rohbau"
+# The group of each new work step, by the work it is: the roof's sealing, greening and the roof edge belong to the
+# envelope, the plaster to the fit-out, the lift to the services. The outdoor works (KG 500) fit none of the four;
+# Hülle is the least wrong (outside the building, after the façade and its scaffold).
+GRUPPEN_NEU = {
+    "Erdarbeiten": "Rohbau", "Abdichtung (Bauwerk)": "Rohbau", "Verfüllung": "Rohbau", "Mauerwerk (nichttragend)": "Rohbau",
+    "Dachabdichtung": "Hülle", "Dachbegrünung": "Hülle", "Klempner": "Hülle", "WDVS / Außenputz": "Hülle",
+    "Sonnenschutz": "Hülle", "Aufzug": "TGA", "Innenputz": "Innenausbau", "Betonwerkstein": "Innenausbau",
+    "Metallbau (Geländer)": "Innenausbau", "Glastrennwände": "Innenausbau", "Einbauten": "Innenausbau",
+    "Außenanlagen": "Hülle",
+}
 
 
 def main():
@@ -95,6 +96,10 @@ def main():
     namen = {s.name for s in S}
     pruefe(all(v in namen for s in S for v in s.nach + (s.nach_gewerk or ())), "jeder Vorgänger ist eine Stufe")
     pruefe(all(S.index(gewerke.STUFE[v]) < S.index(s) for s in S for v in s.nach), "jeder Vorgänger steht davor")
+    pruefe(all(v in namen and isinstance(n, int) and n >= 1 for s in S for v, n in s.darueber.items()),
+           "Vorgänger darüber: eine Stufe, mindestens ein Geschoss")
+    pruefe(gewerke.DARUEBER == {"Fassade und Fenster": {"Rohbau Decken": 2}},
+           "Fenster warten auf die Decke zwei Geschosse darüber, sonst keine Regel über Geschosse")
 
     print("== die 17 Gewerke von heute")
     alt = [s for s in S if s.gewerk]
@@ -108,17 +113,19 @@ def main():
     pruefe(all(not s.leistung and s.ersatz is None and s.nach_gewerk is None for s in S if not s.gewerk),
            "neue Stufen haben weder Leistung noch Ersatzzeile")
     gruppe_alt = {s.name: s.gruppe for s in alt}
-    nach = {s.name: list(s.nach) for s in S}
-    falsch = [s.name for s in S if not s.gewerk and s.gruppe != gruppe_wie_die_app(s.name, gruppe_alt, nach)]
-    pruefe(not falsch, "neue Stufen: Gruppe wie die App sie ableitet " + ", ".join(falsch))
+    neu = {s.name: s.gruppe for s in S if not s.gewerk}
+    falsch = [n for n, g in GRUPPEN_NEU.items() if neu.get(n) != g] + [n for n in neu if n not in GRUPPEN_NEU]
+    pruefe(not falsch, "neue Stufen: Gruppe nach ihrer Arbeit " + ", ".join(falsch))
 
     print("== abgeleitet")
     pruefe([(n, list(v)) for n, v in katalog.STUFEN] == STUFEN_HEUTE, "katalog.STUFEN wie bisher")
     pruefe(list(katalog.ALTE_STUFEN) == [h[0] for h in HEUTE], "katalog.ALTE_STUFEN = die 17")
     pruefe(katalog.ERSATZ == {s.name: s.ersatz for s in alt}, "katalog.ERSATZ aus der Liste")
-    pruefe([{k: v for k, v in s.items() if k != "farbe"} for s in katalog.stufen_json()]
+    pruefe([{k: v for k, v in s.items() if k not in ("farbe", "darueber")} for s in katalog.stufen_json()]
            == [{"name": n, "nach": v, **({} if n in gruppe_alt else {"neu": True})} for n, v in STUFEN_HEUTE],
-           "stufen_json wie bisher, dazu die Farbe")
+           "stufen_json wie bisher, dazu die Farbe und die Vorgänger darüber")
+    pruefe({s["name"]: s["darueber"] for s in katalog.stufen_json() if "darueber" in s} == gewerke.DARUEBER,
+           "stufen_json trägt die Vorgänger darüber")
     pruefe([s["farbe"] for s in katalog.stufen_json()] == [s.farbe for s in S], "stufen_json trägt die Farbe")
     sys.path.insert(0, str(ROOT / "scripts"))
     import gewerke_js
@@ -128,6 +135,7 @@ def main():
     js = gewerke_js.text()
     pruefe(js.startswith("// erzeugt") and "nicht von Hand ändern" in js.splitlines()[0], "app/gewerke.js: Kopfzeile „erzeugt“")
     pruefe(all(f'"name": "{s.name}"' in js and f'"farbe": "{s.farbe}"' in js for s in S), "app/gewerke.js: jede Stufe mit Farbe")
+    pruefe('"darueber": {"Rohbau Decken": 2}' in js, "app/gewerke.js: die Fenster mit den Vorgängern darüber")
     try:
         from bauablauf import analyse
     except ImportError as e:  # ifcopenshell only in Blender

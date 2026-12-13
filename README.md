@@ -1,6 +1,6 @@
 # Bauablauf-Studio
 
-**Version 0.2.0 (Beta)** · GPL-3.0-or-later · a free spare-time project of
+**Version 0.2.1 (Beta)** · GPL-3.0-or-later · a free spare-time project of
 [learn-by-making](https://github.com/learn-by-making)
 
 Construction schedule (4D) and cost over time (5D) from an open IFC model. Bauablauf-Studio
@@ -29,12 +29,12 @@ It has three parts:
 ## Try it
 
 A short guide in German, with installation and the first steps: [`ANLEITUNG.md`](ANLEITUNG.md).
-What is new and what is missing: [`release/RELEASE-NOTES-0.2.0.md`](release/RELEASE-NOTES-0.2.0.md).
+What is new and what is missing: [`release/RELEASE-NOTES-0.2.1.md`](release/RELEASE-NOTES-0.2.1.md).
 
 | You want to | Take from the release downloads | Needs |
 |---|---|---|
 | look at the app with a full example | `Bauablauf-Studio_Buerohaus_Ziegelhof.html`, then *Projekt öffnen* › `Buerohaus_Ziegelhof_Stand_Monat_4.bauablauf.json` | a current browser (Chrome, Edge, Firefox); no installation, no internet |
-| work in Blender | `bauablauf_4d-0.2.0.zip` (*Install from Disk*) and your own IFC or `Buerohaus_Ziegelhof.ifc` | Blender with the Bonsai extension; **tested only with Blender 5.1.1 and Bonsai 0.9.0** on Windows |
+| work in Blender | `bauablauf_4d-0.2.1.zip` (*Install from Disk*) and your own IFC or `Buerohaus_Ziegelhof.ifc` | Blender with the Bonsai extension; **tested only with Blender 5.1.1 and Bonsai 0.9.0** on Windows |
 | see a 4D film | `Buerohaus_Kastanienhof_4D_Collage.mp4` | a video player |
 | use your own model on the command line | this repository | Blender with Bonsai (it brings IfcOpenShell) and Node.js 20+, see [Run it](#run-it) |
 
@@ -104,7 +104,8 @@ building element type (catalogue row with its Vergabeeinheit) come from one call
 `bauablauf/einordnung.py`.
 
 The work steps and trades stand once, in `bauablauf/gewerke.py` (standard library only): per work
-step its name, group (Rohbau, Hülle, TGA, Innenausbau), predecessors and trade colour, for the 17
+step its name, group (Rohbau, Hülle, TGA, Innenausbau), predecessors (on the same spot, and on a storey above:
+`darueber`) and trade colour, for the 17
 trades of today also the output rates per unit and the fallback row of the catalogue. The analysis
 and the catalogue take their lists from it, the analysis JSON carries the colours, and
 `python scripts/gewerke_js.py` writes the same data as `app/gewerke.js` for the app (a test reports
@@ -120,6 +121,13 @@ A schedule from the 3D model alone:
   - shell → envelope → services rough-in → drywall → screed → tiles/ceilings →
     paint → floor finish → doors / final fit-out
   - walls wait for the slab below
+  - the façade and windows of a storey wait for the slab two storeys above in the same section (on the upper
+    storeys, where there are not two above, for the top slab): the shell above stands before the façade closes
+    the storey; a storey without windows (a basement) is not affected, and neither is a storey with façade (ETICS,
+    cladding) but no windows: its façade does not wait for the shell above. Where nothing lies above, the same-spot
+    rule applies alone. By cost group the windows wait for the whole package that holds the slab above (it may hold the
+    roof slab too); in the rough plan by two-digit cost groups, where windows and walls share a package, the rule has
+    no effect. A rule over storeys like any other: shown, changed or deleted in the Takt station
   - drywall waits for the roof of its section
 - **Takt:** each trade's crews work storey by storey through the sections.
 - **Calendar:** forward pass on working days: Mon–Fri without the public holidays of a German
@@ -180,7 +188,8 @@ Architecture and the core API: [`app/README.md`](app/README.md).
   CSV tables: cost tracking per item, task, lot, trade, cost group, cash flow per week, progress
   report (Leistungsmeldung) with lot and item for LV-Studio
 - **Takt planning:** the trade sequence as rules for all sections at once (lags in working or
-  calendar days, e.g. screed → floor 21 days drying), takt plan (a box per takt area and week in the
+  calendar days, e.g. screed → floor 21 days drying; a predecessor on a storey above, column „Darüber“, e.g. the
+  windows wait for the slab two storeys above), takt plan (a box per takt area and week in the
   trade colour, the trades as a stair through the building) and line-of-balance chart, crew load per week,
   conflict check (same spot at the same time, lag not kept, crew double-booked — it only reports)
 - **Scenarios** side by side (end, crews, peak load, cost curve) and **automatic variation** of
@@ -194,9 +203,13 @@ Architecture and the core API: [`app/README.md`](app/README.md).
 - **Views:** whole building, cutaway (façade south/east open), every storey as a plan cut, and a
   collage of all of them. Suspended ceilings and glass are see-through, as in the Blender renders.
 - **Drawing construction sections:** **✎ Schnittlinien zeichnen** shows the plan of the lowest storey from above.
+  Earthworks (excavation, backfill: elements whose cost group is 310) are hidden while drawing, so the floor shows;
+  **Fertig** shows them again.
   - Click sets a line (vertical or horizontal, key R toggles); drag moves it.
   - Click on a line picks it (highlighted); Del or **Linie löschen** deletes it; a right click on a line
     deletes it at once. A line is hit where it is drawn in the picture, also its stroke above the roof.
+  - A click beside the buildings or Esc drops the pick; Esc without a picked line leaves, like **Fertig**.
+    The **?** in the toolbar shows the mouse and keys.
   - Ctrl+Z or ↶ takes back exactly the last line, while drawing and after **Fertig**; entering the
     drawing mode is no undo step.
   - Right drag turns the view, the wheel zooms, the middle button or Shift + right drag pans;
@@ -227,9 +240,15 @@ Architecture and the core API: [`app/README.md`](app/README.md).
   `*.bauablauf.json` (format `bauablauf-projekt/3`: sections, takt, crews, start, task changes, trade colours,
   actuals and status date, baselines, own columns and column sets, rules, prices, actual costs,
   scenarios, output rates, calendar, the Zwischenstand number; files of `/1` and `/2` are read too); **Projekt öffnen** reads it back, undoable, and warns when the file belongs
-  to another model. **Zwischenstand speichern** (☰, Ctrl+Shift+S) downloads a numbered copy as a backup,
+  to another model. A rule over storeys is stored as the field `darueber` of a rule and the format stays `/3`: version
+  0.2.0 of the app opens such a file without a warning, ignores a rule over storeys when a same-spot rule for the same
+  predecessor comes before it (in the default list it always does), else plans it on the same spot, and drops the field
+  when it saves; opened here again, equal rules become one. **Zwischenstand speichern** (☰, Ctrl+Shift+S) downloads a numbered copy as a backup,
   `<file> Stand 03 2026-12-07.bauablauf.json`; the number counts on in the project file, the working
-  file keeps its name. Opening any project file makes its name the one **Projekt speichern** uses from then on (for a
+  file keeps its name. This browser remembers the last number per working file; opening a file (an older Zwischenstand, an old
+  file without the number) keeps the larger of its number and the one remembered for its name, also when other files were
+  open in between. Another browser, or one whose storage was cleared, knows only the number in the file and can give a
+  number again. Opening any project file makes its name the one **Projekt speichern** uses from then on (for a
   Zwischenstand without „Stand NN date“, so saving writes the working file again); **Projekt speichern unter …** still
   proposes the model's name. Nothing is sent over the network.
 - **Language:** German and English (`DE | EN` in the ☰ menu, or `#sprache=en`). Names from
@@ -242,7 +261,9 @@ Architecture and the core API: [`app/README.md`](app/README.md).
   From there Bonsai shows it and `render_4d.py` makes the video.
 - **The film's rules:** when an element appears, which pieces a split slab becomes, how the
   elements of a task grow, what the cutaway and a storey section hide, what the camera frames and the
-  colour of an element under construction with `--farbe=gewerk` (its task's trade colour) are decided in
+  colour of an element under construction with `--farbe=gewerk` (its task's trade colour, full until the task's end, then
+  the element's own colour until a next task of it starts; a task named after a lot
+  of one work step, such as „Fenster“, takes that step's colour) are decided in
   `bauablauf/filmplan.py` (only ifcopenshell, no Blender; tested with boxes given by
   hand in `tests/test_filmplan.py`). `render_4d.py` does the Blender work: meshes, cuts, keyframes,
   camera and rendering.
@@ -269,7 +290,7 @@ $blender = "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe"
 & $blender -b --python scripts\analyse.py -- MODEL.ifc analyse.json
 node app\cli.mjs analyse.json plan.json --optionen=Bürohaus=q --kolonnen="Trockenbau=3"
 #   --land=BY|keins  --frei=2027-12-23..2028-01-02  --leistung="Trockenbau.m²=60"  --projekt=x.bauablauf.json
-node --test (Get-ChildItem tests -Filter *.test.mjs).FullName  # engine and core tests (they need the generated demos: demo/analyse/eichenhain.json, ziegelhof.json and demo/ziegelhof/)
+node --test (Get-ChildItem tests -Filter *.test.mjs).FullName  # engine and core tests (they need the generated demos: demo/analyse/eichenhain.json, ziegelhof.json, buerohaus.json, kastanienhof.json and demo/ziegelhof/)
 .\scripts\python_tests.ps1                       # all tests\test_*.py, each in a background Blender; stops at the first failure (alles.ps1 runs it first)
 & $blender -b --python scripts\app_bauen.py -- MODEL.ifc Studio.html
 & $blender -b --python scripts\plan_ins_ifc.py -- MODEL.ifc plan.json MODEL_mit_Plan.ifc

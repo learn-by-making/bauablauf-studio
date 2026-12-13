@@ -1,6 +1,6 @@
 """LV and Kostenberechnung of the demo building "Bürohaus Ziegelhof" (fictional). Data only.
 
-DRAFT FOR AN EXPERT (gate 4). ALL PRICES AND COST VALUES ARE DEMO VALUES: invented, plausible
+DRAFT FOR AN EXPERT. ALL PRICES AND COST VALUES ARE DEMO VALUES: invented, plausible
 in size, not taken from any price index or real tender. Correct them here; ``scripts/kosten.py``
 writes the page, the CSVs and the X83 files from this file and the model.
 

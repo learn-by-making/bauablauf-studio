@@ -13,7 +13,7 @@ import { fuge, fugenAnwenden } from "./fugen.js";
 /** Baut das Layout aus seiner Beschreibung (zusammensetzen()) in `wurzel`.
  *  → { seite, abbauen() }: abbauen() meldet die Hörer der kleinen Bausteine ab und leert `wurzel`;
  *  die Komponenten bleiben montiert und kommen beim nächsten Bau wieder zum Einsatz. */
-export function baueLayout(wurzel, kern, L, { start = null, aktionen = {} } = {}) {
+function baueLayout(wurzel, kern, L, { start = null, aktionen = {} } = {}) {
   const k = L.klasse, st = L.stationen;
   const b = komponentenMontieren(kern);
   b.gruppenHeim();
@@ -195,7 +195,7 @@ export function baueLayout(wurzel, kern, L, { start = null, aktionen = {} } = {}
 // ---- Tastenkürzel für die ganze App, an dieser einen Stelle ----------------------------------------------
 // Strg+Z rückgängig, Strg+Y (oder Strg+Umschalt+Z) wiederholen, Strg+S Projekt speichern, Strg+Umschalt+S
 // Zwischenstand speichern. In einem Eingabefeld gehören Strg+Z/Y dem Feld; Strg+S speichert überall. Nicht hinter einem offenen Dialog.
-export function tastenkuerzel(kern) {
+function tastenkuerzel(kern) {
   addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const taste = e.key.toLowerCase();

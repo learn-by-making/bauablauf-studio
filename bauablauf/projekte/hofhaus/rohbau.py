@@ -74,7 +74,7 @@ UG = KEYS[0]
 L = S.L
 AX = S.AX
 K = S.WAND_KERN / 2                         # core walls: centred on the axes
-E = S.KELLERWAND / 2                        # basement outer wall: centred on the axis (as the gate 1 section)
+E = S.KELLERWAND / 2                        # basement outer wall: centred on the axis (as the agreed section)
 C = S.STUETZE / 2
 F = S.FUNDAMENT_STREIFEN_BREITE / 2
 

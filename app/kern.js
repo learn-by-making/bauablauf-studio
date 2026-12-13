@@ -26,7 +26,7 @@ import { FELD_TYPEN, JE_GLIEDERUNG, neuerZustand as neuerZustandVon, zustandErga
          eigenBereinigen, istBereinigen, optionenBereinigen,
          projektLesen, projektSchreiben, tabelleBereinigen, planweg, planKosten, planJson, kalenderVonZustand, gewerkListeVon } from "./planweg.js";
 import { farbeIn, farbenVon, farbeLesen, standardFarbe, OHNE_FARBE } from "./gewerkfarben.js";
-import { zwischenstandLesen, naechsteNummer, zwischenstandName, arbeitsdateiName, heute } from "./zwischenstand.js";
+import { naechsteNummer, zwischenstandName, arbeitsdateiName, nummerBeimOeffnen, nummernLesen, heute } from "./zwischenstand.js";
 import { SPALTEN_SAETZE, eingebauteSpalten, feldSpalte, tabelleLesen, tabelleSchreiben, datumLesen, zahlLesen, zahlText, datumLang } from "./tabelle.js";
 import { lvStudioLesen, fruehesterBeginnLesen } from "./formate/lvstudio.js";
 import { preiseLesen, preiseCsv as preiseCsvVon } from "./formate/preise-csv.js";
@@ -39,6 +39,10 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 // (the Gliederung too: the actuals, changes and baselines belong to it)
 const FAKTEN = ["ist", "istElemente", "statusdatum", "basisplaene", "basisAktiv", "felder", "feldwerte", "preise", "lvPreise", "lvAuftraege", "istKosten", "fruehesterBeginn",
   "gliederung", "kgEbene", "ablage", "quelle", "eigen", "gewerkfarben"];
+
+/** the model's name as a file name ("Bürohaus Ziegelhof (fiktiv)" → "Buerohaus_Ziegelhof") */
+const dateinameVon = (analyse) => analyse.projekt.replace(/\s*\(.*?\)/g, "").replace(/[äöüÄÖÜß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue", ß: "ss" })[c])
+  .replace(/\W+/g, "_");
 
 export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, speichern = true, sprache = null } = {}) {
   // ---- events ------------------------------------------------------------------------
@@ -65,7 +69,9 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
   // the project file: its name without ending (the working file) and the last Zwischenstand number;
   // neither is an undo step
   let arbeitsdatei = typeof gespeichert?.arbeitsdatei === "string" && gespeichert.arbeitsdatei ? gespeichert.arbeitsdatei : null;
-  let zwischenstand = zwischenstandLesen(gespeichert?.zwischenstand);
+  // the last Zwischenstand number per working file's name (an old single number: the working file of then)
+  const nummern = nummernLesen(gespeichert, arbeitsdatei || dateinameVon(analyse));
+  let zwischenstand = nummern[arbeitsdatei || dateinameVon(analyse)] || 0;
   let plan = null, fehler = null;
   const verlauf = { zurueck: [], vor: [] };
   const elementNach = new Map(analyse.elemente.map((e) => [e.id, e]));
@@ -74,7 +80,8 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
   /** The table's view (not undoable, saved with the project): visible columns, widths, column sets. */
   const kalenderJetzt = () => kalenderVonZustand(z);
   const meldungVon = (e) => (e.schluessel ? t(e.schluessel, ...(e.werte || [])) : e.message);
-  const sichern = () => speicher.schreiben(SCHLUESSEL, { z, szenarien, tabelle, arbeitsdatei: arbeitsdatei || undefined, zwischenstand: zwischenstand || undefined });
+  const sichern = () => speicher.schreiben(SCHLUESSEL, { z, szenarien, tabelle, arbeitsdatei: arbeitsdatei || undefined,
+    zwischenstaende: Object.keys(nummern).length ? nummern : undefined });
 
   function berechnen() {
     try {
@@ -613,11 +620,17 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     /** the colour of a work step, trade or cost group of the plan: the project's own, else app/gewerke.js */
     /** (a name the plan does not have: a work step's standard colour, else its own colour, else OHNE_FARBE, a grey no trade has) */
     farbeVon: (name) => farbeIn(plan?.farben, name) ?? z.gewerkfarben[name] ?? OHNE_FARBE,
-    /** the rows of the settings: every trade of the plan, [{ name, farbe, standard, eigen }]; farbe = the colour that
-     *  applies, standard = what „Zurücksetzen“ would give now (the same as farbe without an own colour) */
+    /** the rows of the settings: every work step (trade, cost group) of the plan, in its order, without the additional
+     *  tasks (Baustelle, Gerüstarbeiten …), [{ name, farbe, standard, eigen }]; farbe = the colour that applies,
+     *  standard = what „Zurücksetzen“ would give now (the same as farbe without an own colour) */
     gewerkfarben() {
-      const f = plan?.farben || {};
-      return Object.keys(f).map((name) => ({ name, farbe: f[name], standard: zurueckGaebe(name), eigen: !!z.gewerkfarben[name] }));
+      const f = plan?.farben || {}, vorgaenge = plan?.vorgaenge || [];
+      // every trade the plan colours, minus those that come only from additional tasks of the sketch (in an own
+      // schedule every task counts); a name with an own colour stays, so it can be changed and reset
+      const sonst = new Set([...gewerkListeVon(analyse, z, plan).map((g) => g.name), ...vorgaenge.filter((v) => !v.zusatz).map((v) => v.gewerk)]);
+      const nurZusatz = (name) => plan?.quelle !== "eigen" && !sonst.has(name) && vorgaenge.some((v) => v.zusatz && v.gewerk === name);
+      return Object.keys(f).filter((name) => !nurZusatz(name) || z.gewerkfarben[name])
+        .map((name) => ({ name, farbe: f[name], standard: zurueckGaebe(name), eigen: !!z.gewerkfarben[name] }));
     },
     /** how many own colours are stored, also of steps the plan does not show now (another Gliederung, another model) */
     get eigeneGewerkfarben() { return Object.keys(z.gewerkfarben).length; },
@@ -975,7 +988,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
      */
     regeln() {
       const F = faecher(analyse, z), schritte = kern.schrittListe().map((s) => s.name), da = new Set(schritte);
-      const alle = regelnVon(z.regeln, F.nach), out = {};
+      const alle = regelnVon(z.regeln, F.nach, F.darueber), out = {};
       for (const g of schritte) out[g] = (alle[g] || []).filter((r) => da.has(r.vor) || F.nach[r.vor]);
       return { regeln: out, geaendert: Object.keys(z.regeln) };
     },
@@ -983,7 +996,16 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     setzeRegel: (gewerk, liste) => befehl(() => {
       if (liste == null) { delete z.regeln[gewerk]; return; }
       for (const r of liste) if (r.vor === gewerk) throw fehlerText("rg.selbst", gewerk);
-      z.regeln[gewerk] = regelnVon({ [gewerk]: liste })[gewerk];
+      const neu = regelnVon({ [gewerk]: liste })[gewerk];
+      // one rule per predecessor and storeys above (Geschosse darüber); two with a different number may stand side by
+      // side. Doubles a file already has (0.2.0 drops darueber when it saves) never block a change that adds none.
+      const doppelte = (l) => l.filter((r, i) => l.findIndex((x) => x.vor === r.vor && (+x.darueber || 0) === (+r.darueber || 0)) !== i);
+      const F = faecher(analyse, z), roh = liste.filter((r) => r && r.vor);
+      if (doppelte(roh).length > doppelte(regelnVon(z.regeln, F.nach, F.darueber)[gewerk] || []).length) {
+        const d = doppelte(roh).at(-1);
+        throw fehlerText("rg.doppelt", d.vor, gewerk, Math.round(+d.darueber || 0));
+      }
+      z.regeln[gewerk] = neu;
     }),
     regelnZuruecksetzen: () => befehl(() => { z.regeln = {}; }),
     /** conflicts of the current plan (they only report): see konfliktePruefen in engine.js */
@@ -1254,7 +1276,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
     /** download a numbered copy as a backup ("<working file> Stand 03 2026-12-07.bauablauf.json"); the number
      *  counts up in the project (not an undo step), the working file keeps its name. Returns the file name. */
     zwischenstandSpeichern(datum = heute()) {
-      zwischenstand = naechsteNummer(zwischenstand); sichern();
+      zwischenstand = naechsteNummer(zwischenstand); nummern[kern.arbeitsdatei] = zwischenstand; sichern();
       const datei = zwischenstandName(kern.arbeitsdatei, zwischenstand, datum);
       kern.herunterladen(datei, kern.exportProjekt(), "application/json");
       melde("projekt", { art: "zwischenstand", datei, nummer: zwischenstand });
@@ -1273,8 +1295,9 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       befehl(() => { z = neu; szenarien = neueSzenarien; }, { mitSzenarien: true });
       melde("szenarien", szenarien);
       if (z !== neu) return { geoeffnet: false, abweichungen, fehler: t("projekt.planFehler") };  // taken back by befehl()
-      zwischenstand = nummer;
       if (datei) arbeitsdatei = arbeitsdateiName(datei) || null;
+      zwischenstand = nummerBeimOeffnen(nummer, nummern[kern.arbeitsdatei]);
+      if (zwischenstand) nummern[kern.arbeitsdatei] = zwischenstand;
       sichern();
       if (neueTabelle) { tabelle = neueTabelle; sichern(); melde("tabelle", tabelle); }
       if (plan && ansicht) setzeZeit(ansicht.zeit * plan.arbeitstage);
@@ -1288,8 +1311,7 @@ export function erzeugeKern(analyse, { pfade = {}, speicherSchluessel = null, sp
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       melde("datei", { name, art: "export" });  // the Ablage lists it
     },
-    dateiname: analyse.projekt.replace(/\s*\(.*?\)/g, "").replace(/[äöüÄÖÜß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue", ß: "ss" })[c])
-      .replace(/\W+/g, "_"),
+    dateiname: dateinameVon(analyse),
   };
   // cost columns for the schedule table (column set "kosten")
   const euro = (u, x) => (x == null ? "" : `${zahlText(u, x, 0)} €`);

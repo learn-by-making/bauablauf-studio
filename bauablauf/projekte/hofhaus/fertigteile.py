@@ -42,7 +42,7 @@ OBEN = range(1, len(S.GESCHOSSE))              # storeys with precast structure:
 # --- assumptions (ANNAHME): sizes the specification does not give -------------------------------
 KONSOLE = (0.25, 0.35)              # ANNAHME: corbel 25 cm out, 35 cm deep, as wide as the column
 FUGE_PLATTE = 0.01                  # ANNAHME: joint between slab panels 1 cm
-# ANNAHME: precast parapet 40 cm thick = the whole zone ATTIKA_ZONE of the gate 1 section (0,05 .. 0,45 m
+# ANNAHME: precast parapet 40 cm thick = the whole zone ATTIKA_ZONE of the agreed section (0,05 .. 0,45 m
 # outside the façade axis), from the underside of the roof slab up to ATTIKA (the cover lies on top, part C);
 # one part per 5,40 m bay, joints 2 cm. South and north parts run round the outer corners, west and east
 # parts stop between them; in the courtyard the other way round.

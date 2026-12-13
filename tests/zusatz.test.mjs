@@ -52,13 +52,14 @@ test("Zusatzvorgänge: die Vorgabe steht im Plan, ohne Bauteile, mit Schlüssel 
 });
 
 test("Zusatzvorgänge: Decken-Modell (Eichenhain) ohne Zusatzvorgänge wie bisher", () => {
-  // the fingerprint of the plan before this change (engine of commit f654f58; new rates and drying gaps of T7;
-  // without the trade Schalenbau the redundant link from the walls to the façade and the roof is gone, dates unchanged)
-  assert.equal(fingerabdruck(planen(eichenhain, { start: "2027-03-01", zusatz: [] })), "ba55a2f2ca88");
+  // the fingerprint of the plan as before the additional tasks (updated for the fit-out rates as termine.py and the drying gaps;
+  // without the trade Schalenbau the redundant link from the walls to the façade and the roof is gone, dates unchanged;
+  // the windows wait for the slab two storeys above: they and the services rough-in after them start later, end unchanged)
+  assert.equal(fingerabdruck(planen(eichenhain, { start: "2027-03-01", zusatz: [] })), "f9510f25f1d0");
   const k = neuerKern();
   k.gemeinsam(() => { for (const e of k.zusatz()) k.setzeZusatz(e.id, { aus: true }); });
   assert.equal(zusatzTeil(k.plan).length, 0);
-  assert.equal(fingerabdruck(k.plan), "ba55a2f2ca88");
+  assert.equal(fingerabdruck(k.plan), "f9510f25f1d0");
   assert.equal(k.plan.ende, "2028-02-02");
   // with them, the element tasks are the same ones, only later
   const mit = planen(eichenhain, { start: "2027-03-01" }), ohne = planen(eichenhain, { start: "2027-03-01", zusatz: [] });

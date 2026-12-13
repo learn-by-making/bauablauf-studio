@@ -1,4 +1,4 @@
-# Bauablauf-Studio 0.2.0 (Beta) – Kurzanleitung
+# Bauablauf-Studio 0.2.1 (Beta) – Kurzanleitung
 
 Bauablauf-Studio macht aus einem offenen IFC-Modell einen Bauablauf in 4D: Terminplan,
 Bauabschnitte, Takt, Mengen und Kosten über die Zeit, mit einer 3D-Ansicht, die mit dem
@@ -28,7 +28,7 @@ Die Beispielgebäude, ihre Leistungsverzeichnisse und alle Preise sind erfunden.
 | Teil | Voraussetzung |
 |---|---|
 | Web-App (`Bauablauf-Studio_*.html`) | ein aktueller Browser (Chrome, Edge oder Firefox). Keine Installation, kein Internet, kein Konto. |
-| Blender-Add-on (`bauablauf_4d-0.2.0.zip`) | Blender mit der Erweiterung **Bonsai** (bringt IfcOpenShell mit). **Getestet nur mit Blender 5.1.1 und Bonsai 0.9.0 unter Windows.** Das Add-on nennt Blender 4.2 als Mindestversion; ältere oder neuere Versionen und andere Betriebssysteme sind nicht geprüft. |
+| Blender-Add-on (`bauablauf_4d-0.2.1.zip`) | Blender mit der Erweiterung **Bonsai** (bringt IfcOpenShell mit). **Getestet nur mit Blender 5.1.1 und Bonsai 0.9.0 unter Windows.** Das Add-on nennt Blender 4.2 als Mindestversion; ältere oder neuere Versionen und andere Betriebssysteme sind nicht geprüft. |
 | Kommandozeile (eigene Modelle ohne Add-on) | dieses Repository, Blender mit Bonsai, Node.js 20 oder neuer. Siehe `README.md`, Abschnitt „Run it“. |
 
 ## 1 · Die Web-App ausprobieren (ohne Installation)
@@ -57,7 +57,7 @@ gemerkt (localStorage) und bleibt auf deinem Rechner.
 
 ## 2 · Das Blender-Add-on installieren
 
-1. `bauablauf_4d-0.2.0.zip` herunterladen. Nicht entpacken.
+1. `bauablauf_4d-0.2.1.zip` herunterladen. Nicht entpacken.
 2. In Blender: *Edit › Preferences › Get Extensions* (deutsch: *Bearbeiten › Einstellungen ›
    Erweiterungen*), rechts oben das Menü **▾**, dann **Install from Disk…** und die Zip-Datei
    wählen. Es ist kein Internetzugang nötig.
@@ -72,11 +72,12 @@ gemerkt (localStorage) und bleibt auf deinem Rechner.
 2. **Modell analysieren**: das Panel zeigt Bauteile, Geschosse, Gewerke, wie sicher die
    Kostengruppen nach DIN 276 sind, und vorgeschlagene Bauabschnitte.
 3. **Bauablauf-Studio öffnen**: schreibt die Web-App neben das IFC und öffnet sie im Browser.
-4. In der App planen und den Plan exportieren; dann im Add-on **Plan übernehmen**: der Plan wird
+4. In der App planen und den Plan herunterladen (Station Kosten, **Plan + Kosten (JSON)**);
+   dann im Add-on **Plan übernehmen**: der Plan wird
    als Terminplan ins IFC geschrieben (`<Modell>_mit_Plan.ifc`). **In Bonsai laden** zeigt ihn in
    Bonsai unter *Scheduling*.
 5. **4D-Film rendern**: ganzes Gebäude, Schnitt, einzelne Geschosse oder alles mit Collage.
-   *Farbe im Bau*: **Grün** (wie Bonsai) oder **Gewerk** (jedes Gewerk in seiner Gewerkfarbe, mit Legende im Bild).
+   *Farbe im Bau*: **Grün** (wie Bonsai) oder **Gewerk** (jedes Gewerk in seiner Gewerkfarbe, voll bis zum Ende seines Vorgangs, danach in der Farbe des Bauteils; mit Legende im Bild).
    **Tabellen exportieren** schreibt Kostenverfolgung, Mittelabfluss und Leistungsmeldung als CSV.
 
 Jeder Knopf startet ein eigenes Blender im Hintergrund. Die offene Szene bleibt unverändert; die
@@ -87,6 +88,9 @@ Kastanienhofs dauert pro Ansicht einige Minuten.
 
 - **Leistungswerte, Abstände und Preise sind Demo-Annahmen.** Sie lassen sich in der App ändern
   und sollten für ein echtes Projekt geändert werden.
+- **Fassade und Fenster** eines Geschosses beginnen in der Skizze erst, wenn im selben Bauabschnitt die Decke
+  zwei Geschosse darüber steht; in den obersten Geschossen, wenn die oberste Decke (Dachdecke) steht. Die Regel
+  steht in der Station Takt unter *Gewerkefolge (Regeln)* (Spalte „Darüber“) und lässt sich dort ändern oder löschen.
 - **Mengen** folgen keinen Aufmaßregeln nach VOB.
 - Die Analyse arbeitet mit dem, was ein Modell mitbringt. Je besser Klassen, Materialien,
   `IsExternal` und Geschosse gepflegt sind, desto besser die Vorschläge. Jeder Vorschlag zeigt
@@ -95,7 +99,7 @@ Kastanienhofs dauert pro Ansicht einige Minuten.
   *Blender-Render-Auftrag* (.bat) braucht einen Klon dieses Repositorys, auf den die
   Umgebungsvariable `BAUABLAUF_STUDIO` zeigt, und `Buerohaus_Ziegelhof.ifc` im selben Ordner wie
   die .bat. Einfacher ist der Weg über das Add-on (Abschnitt 3).
-- Mehr zu Grenzen und offenen Punkten: `release/RELEASE-NOTES-0.2.0.md`.
+- Mehr zu Grenzen und offenen Punkten: `release/RELEASE-NOTES-0.2.1.md`.
 
 ## Lizenz und Quellen
 

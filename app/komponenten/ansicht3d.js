@@ -14,13 +14,16 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GRUPPEN } from "../gewerke.js";
 import { esc } from "../tabelle.js";
 import { symbol } from "../symbole.js";
+import { strichAbstand } from "../linientreffer.js";
+import { erdbauVon } from "../engine.js";
 
 // a token's value; a name without a value gets the faint ink (no fixed colour)
 const css = (v) => { const s = getComputedStyle(document.documentElement); return s.getPropertyValue(v).trim() || s.getPropertyValue("--ink-faint").trim(); };
 const b64 = (s, Typ) => { const bin = atob(s); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Typ(buf.buffer); };
 const TRANSPARENT = { "IfcCovering.CEILING": 0.25, "IfcPlate.CURTAIN_PANEL": 0.28 };
 const ABSCHNITT_FARBEN = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
-export const abschnittIndex = (a) => (parseInt(String(a).split(" BA").pop(), 10) - 1) % 6;
+const abschnittIndex = (a) => (parseInt(String(a).split(" BA").pop(), 10) - 1) % 6;
+let hilfeNr = 0;  // ids of the hint behind „?“ of the draw toolbar, one per 3D view
 
 export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, zeitleiste = true } = {}) {
   const A = kern.analyse, t = kern.t;
@@ -38,11 +41,11 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     <div class="b3d-zeichnen" hidden>
       <b>${t("ab.zeichnen")}</b>
       <span class="b3d-richtung"><button data-r="x" class="an" title="${t("3d.senkrechtTitel")}">│ ${t("3d.senkrecht")}</button><button data-r="y" title="${t("3d.waagrechtTitel")}">─ ${t("3d.waagrecht")}</button></span>
-      <span>${t("3d.zeichenHilfe")}</span>
-      <span>${t("3d.zeichenNavi")}</span>
       <button class="b3d-draufsicht" title="${t("3d.draufsichtTitel")}">${t("3d.draufsicht")}</button>
-      <span class="b3d-zeichen-info"></span>
       <button class="b3d-loeschen" title="${t("3d.linieLoeschenTitel")}" disabled>${t("3d.linieLoeschen")}</button>
+      <span class="b3d-zeichen-info"></span>
+      <span class="b3d-hilfe-ort"><button class="b3d-hilfe-knopf" aria-expanded="false" aria-controls="b3d-hilfe-${++hilfeNr}" title="${t("3d.zeichenHilfeTitel")}">?</button>
+        <span class="b3d-hilfe" id="b3d-hilfe-${hilfeNr}" role="note"><span>${t("3d.zeichenHilfe")}</span><span>${t("3d.zeichenNavi")}</span></span></span>
       <button class="b3d-fertig primaer">${t("3d.fertig")}</button>
     </div>
     <div class="b3d-melden" hidden>
@@ -92,6 +95,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
 
   const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
   const objekte = [], nachId = new Map();
+  const erdbau = erdbauVon(A);  // excavation and backfill: hidden while drawing, they lie over the floor of the drawing view
   const gebaeudeBox = Object.fromEntries(A.gebaeude.map((g) => [g.gebaeude, g]));
   for (const el of A.elemente) {
     if (!el.verts) continue;
@@ -182,6 +186,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
 
   // ---- cut lines --------------------------------------------------------------------------------
   const linien = new THREE.Group();
+  let linienFarbe = null;  // the colour the cut lines were last drawn in, "#rrggbb"; for the browser check
   szene.add(linien);
   let gewaehlt = null;  // the cut line picked in drawing mode: { gebaeude, achse, c }
   // the floor of the drawing view: per building the lowest storey (its bottom stroke is drawn there)
@@ -202,7 +207,9 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   function linienZeichnen(vorschau) {  // vorschau: lines being dragged, drawn without changing the kern
     linien.clear();
     if (!kern.plan) return;
-    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(css("--akzent-daten")) });
+    // in the drawing view over the section colours: its own colour, far from all six; elsewhere the data accent
+    const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(css(zeichenModus ? "--schnittlinie" : "--akzent-daten")) });
+    linienFarbe = `#${mat.color.getHexString()}`;
     // the picked line in its own colour, drawn over everything so the whole frame shows
     const matWahl = new THREE.LineBasicMaterial({ color: new THREE.Color(css("--linie-gewaehlt")), depthTest: false });
     for (const gb of A.gebaeude) {
@@ -255,7 +262,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     };
     for (const o of alleObjekte()) {
       const { mesh, el, farbe } = o;
-      if (o.geteilt || !zeigt(o, id)) { mesh.visible = false; continue; }
+      if (o.geteilt || !zeigt(o, id) || (zeichenModus && erdbau.has(el.id))) { mesh.visible = false; continue; }
       const v = o.v || elementVorgang.get(el.id);
       mesh.material.emissive.setRGB(0, 0, 0);
       if (!v) { mesh.visible = true; mesh.scale.z = 1; mesh.material.color.copy(farbe); }
@@ -447,21 +454,11 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
    *  TREFFER_PX, with the height of the nearest point (a drag moves the line at that height) */
   function linieBei(ev) {
     const r = renderer.domElement.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
-    const imBild = (v) => { const q = v.clone().project(kamera); return [(q.x + 1) / 2 * r.width, (1 - q.y) / 2 * r.height]; };
-    // a stroke with one end behind the eye is cut at the near plane, the part in front can be hit
-    const vorn = (v) => -v.clone().applyMatrix4(kamera.matrixWorldInverse).z - kamera.near * 1.01;
     let best = null;
     for (const gb of A.gebaeude) for (const achse of ["x", "y"]) raster[gb.gebaeude][achse].forEach((c, i) => {
-      for (let [a, b] of striche(gb, achse, c)) {
-        const da = vorn(a), db = vorn(b);
-        if (da < 0 && db < 0) continue;
-        if (da < 0) a = a.clone().lerp(b, da / (da - db));
-        else if (db < 0) b = b.clone().lerp(a, db / (db - da));
-        const pa = imBild(a), pb = imBild(b);
-        const dx = pb[0] - pa[0], dy = pb[1] - pa[1], l2 = dx * dx + dy * dy;
-        const s = l2 ? Math.max(0, Math.min(1, ((mx - pa[0]) * dx + (my - pa[1]) * dy) / l2)) : 0;
-        const d = Math.hypot(pa[0] + s * dx - mx, pa[1] + s * dy - my);
-        if (d < TREFFER_PX && (!best || d < best.d)) best = { gb, achse, i, d, z: a.z + s * (b.z - a.z) };
+      for (const [a, b] of striche(gb, achse, c)) {
+        const t = strichAbstand(a, b, kamera, r.width, r.height, mx, my);  // a stroke half behind the eye counts with its front part
+        if (t && t.d < TREFFER_PX && (!best || t.d < best.d)) best = { gb, achse, i, d: t.d, z: t.z };
       }
     });
     return best;
@@ -522,10 +519,10 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     draufsicht();
     kern.setzeZeit(kern.plan.arbeitstage);
     wurzel.classList.add("b3d-zeichenmodus"); $(".b3d-zeichnen").hidden = false;
-    legende(); zeichenInfo(); neuZeichnen();
+    linienZeichnen(); legende(); zeichenInfo(); neuZeichnen();
   }
   function zeichnenBeenden() {
-    zeichenModus = false; ziehen = null; rechts = null; gewaehlt = null; linienZeichnen();
+    zeichenModus = false; ziehen = null; rechts = null; gewaehlt = null; linienZeichnen(); hilfeOeffnen(false);
     wurzel.classList.remove("b3d-zeichenmodus"); $(".b3d-zeichnen").hidden = true;
     steuer.mouseButtons.LEFT = THREE.MOUSE.ROTATE; steuer.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY; steuer.mouseButtons.RIGHT = THREE.MOUSE.PAN;
     farbModus = farbeVorher; $(".b3d-farbe").value = farbModus;
@@ -536,9 +533,21 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
   $(".b3d-fertig").onclick = zeichnenBeenden;
   $(".b3d-loeschen").onclick = gewaehlteLoeschen;
   $(".b3d-draufsicht").onclick = draufsicht;
+  // „?“: the hint text opens while a mouse points at it; a click (Enter, Space, a tap) keeps it open, the next click
+  // closes it, and that wins until the mouse leaves. What shows is the state, aria-expanded says it.
+  const hilfe = { fest: false, zeigt: false, zuBisWeg: false };
+  const hilfeZeigen = () => {
+    const an = hilfe.fest || (hilfe.zeigt && !hilfe.zuBisWeg);
+    $(".b3d-hilfe-ort").classList.toggle("offen", an); $(".b3d-hilfe-knopf").setAttribute("aria-expanded", String(an));
+  };
+  const hilfeOeffnen = (an) => { hilfe.fest = an; hilfe.zuBisWeg = !an && hilfe.zeigt; hilfeZeigen(); };
+  $(".b3d-hilfe-knopf").onclick = () => hilfeOeffnen(!hilfe.fest);
+  // only a mouse points; a finger's tap would leave a pointing that never ends
+  $(".b3d-hilfe-ort").addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse") { hilfe.zeigt = true; hilfeZeigen(); } });
+  $(".b3d-hilfe-ort").addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") { hilfe.zeigt = false; hilfe.zuBisWeg = false; hilfeZeigen(); } });
   addEventListener("keydown", (ev) => {
     if (!zeichenModus) return;
-    if (ev.key === "Escape") zeichnenBeenden();
+    if (ev.key === "Escape") { if (gewaehlt) waehleLinie(null); else zeichnenBeenden(); }  // with a pick, the first Esc only drops it
     if (ev.key === "r" || ev.key === "R") richtungSetzen(richtung === "x" ? "y" : "x");
     if ((ev.key === "Delete" || ev.key === "Backspace") && gewaehltDa() && !ev.target.closest?.("input,textarea,select")) {
       ev.preventDefault(); gewaehlteLoeschen();
@@ -554,7 +563,7 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     // a line: a press without moving picks it, with moving drags it (pointermove, pointerup)
     if (t) { ev.stopImmediatePropagation(); ziehen = { ...t, x: ev.clientX, y: ev.clientY, bewegt: false }; return; }
     const boden_ = bodenBei(ev);  // where the view ray meets the floor of the drawing view
-    if (!boden_) return;
+    if (!boden_) { if (gewaehlt) waehleLinie(null); return; }  // beside the buildings: drops the pick
     const { p, gb } = boden_;
     ev.stopImmediatePropagation();
     if (gewaehlt) waehleLinie(null);
@@ -740,7 +749,9 @@ export function montiere3D(wurzel, kern, { ansicht = "gesamt", leisten = true, z
     const b = bodenBei({ clientX, clientY });
     return b && { x: b.p.x, y: b.p.y, z: b.p.z, gebaeude: b.gb.gebaeude };
   }
-  const api = { setzeAnsicht, setzeFarbe, zeigeLeisten, flaecheBei, bodenpunktBei, gruppen, ansichten: ANSICHTEN, zeichnenStarten, get ansicht() { return aktuelleAnsicht; }, get farbe() { return farbModus; } };
+  /** the ids of the elements (and pieces) the last picture showed; for the browser check */
+  const sichtbar = () => alleObjekte().filter((o) => o.mesh.visible).map((o) => o.stueck || o.el.id);
+  const api = { setzeAnsicht, setzeFarbe, zeigeLeisten, flaecheBei, bodenpunktBei, sichtbar, erdbau, get linienFarbe() { return linienFarbe; }, gruppen, ansichten: ANSICHTEN, zeichnenStarten, get ansicht() { return aktuelleAnsicht; }, get farbe() { return farbModus; } };
   kern.dienste.ansicht3d = api;  // views and colours from any layout's buttons (bausteine.js)
   return api;
 }

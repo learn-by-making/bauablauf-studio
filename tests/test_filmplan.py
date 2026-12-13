@@ -355,6 +355,69 @@ def test_farbe_eigen():
     pruefe(plan.farbe_im_bau((stuetze.id(), None)) is None, "ein Gewerk ohne Gewerkfarbe bleibt grün, auch mit einer Farbe im Plan")
     legende = dict(plan.legende())
     pruefe(gleich(legende.get("Gründung"), linear("#123456")) and "Baustelle" not in legende, f"die Legende zeigt die eigene Farbe (ist {legende})")
+    # a task named after a lot of one work step („Fenster“): the project's own colour of that step, as the film maps it
+    f, haus = geruest()
+    eg = geschoss(f, haus, "EG", 0.0)
+    fenster, wdvs = (bauteil(f, k, k, 0.0, eg) for k in ("IfcWindow", "IfcCovering"))
+    planen(f, [vorgang("V1", "2027-03-01", "2027-03-05", [fenster], gewerk="Fenster"),
+               vorgang("V2", "2027-03-08", "2027-03-12", [wdvs], gewerk="WDVS")],
+           farben={"Fassade und Fenster": "#654321", "Fenster": "#605ca8"})
+    v = {t.Identification: t for t in f.by_type("IfcTask")}
+    farbe = {i: ifcopenshell.util.element.get_pset(v[i], "LVS_Vorgang", "Farbe") for i in ("V1", "V2")}
+    pruefe(farbe == {"V1": "#654321", "V2": None},
+           f"Los „Fenster“: die eigene Farbe von Fassade und Fenster wird geschrieben; „WDVS“ ohne eigene Farbe nicht (ist {farbe})")
+    plan = filmplan(f)
+    pruefe(gleich(plan.farbe_im_bau((fenster.id(), None)), linear("#654321")), "Los „Fenster“: im Film die eigene Farbe der Arbeitsstufe")
+    pruefe(gleich(plan.farbe_im_bau((wdvs.id(), None)), linear(FARBE["WDVS / Außenputz"])), "Los „WDVS“: die Gewerkfarbe der Arbeitsstufe")
+
+
+def test_farbschluessel():
+    print("== Farbe im Bau: die Gewerkfarbe steht voll bis zum Ende des Vorgangs, danach die Endfarbe")
+    from bauablauf.gewerke import FARBE
+    f, e, v = modell_farbe()
+    plan = filmplan(f)
+    gruen, ende = (0.0, 1.0, 0.0), (0.3, 0.31, 0.33)
+    anfang = round(bild("2027-03-01", "07:00:00"))
+    # Bonsai: green at the start of the task, a blend to the element's colour at its end
+    neu = plan.farbschluessel((e["wand"].id(), None), [(anfang, gruen), (anfang + 25, ende)])
+    pruefe(len(neu) == 2 and gleich(neu[0][0], linear(FARBE["Gründung"])) and neu[0][1] == "CONSTANT",
+           f"der grüne Schlüssel am Anfang: die Gewerkfarbe, gehalten bis zum nächsten Schlüssel (ist {neu[0] if neu else None})")
+    pruefe(len(neu) == 2 and neu[1] == (ende, "CONSTANT"),
+           f"der Schlüssel am Ende: die Endfarbe, ebenfalls gehalten (ist {neu[1] if len(neu) > 1 else None})")
+    pruefe(plan.farbschluessel((e["stuetze"].id(), None), [(anfang, gruen), (anfang + 25, ende)]) == [None, None],
+           "ein Gewerk ohne Gewerkfarbe: nichts ändert sich (Bonsais Grün und seine Überblendung bleiben)")
+    pruefe(plan.farbschluessel((e["wand"].id(), None), [(anfang, (0.5, 0.5, 0.5)), (anfang + 25, ende)]) == [None, None],
+           "ein Schlüssel, der nicht grün ist: nichts ändert sich")
+    zwei = plan.farbschluessel((e["balken"].id(), None), [(anfang, gruen), (anfang + 25, ende),
+                                                          (round(bild("2027-03-22", "07:00:00")), gruen), (200, ende)])
+    pruefe(gleich(zwei[0][0], linear(FARBE["Gründung"])) and gleich(zwei[2][0], linear(FARBE["Maler"]))
+           and zwei[0][1] == zwei[2][1] == "CONSTANT",
+           "ein Bauteil zweier Vorgänge: jeder Anfang in der Farbe seines Vorgangs, gehalten bis zu dessen Ende")
+    # Blender: a key's interpolation governs the segment up to the next key, so the end key of task 1 must hold too,
+    # else the element blends from its own colour into the next trade colour between the two tasks
+    pruefe(zwei[1] == (ende, "CONSTANT") and zwei[3] == (ende, "CONSTANT"),
+           f"ein Bauteil zweier Vorgänge: jeder Schlüssel am Ende hält die Endfarbe bis zum nächsten Vorgang (ist {zwei[1]}, {zwei[3]})")
+
+
+def test_farbe_lose():
+    print("== Farbe im Bau: Vorgänge mit dem Namen eines Loses")
+    from bauablauf.gewerke import FARBE, LOS_STUFE, STUFE
+    pruefe(all(s in STUFE for s in LOS_STUFE.values()), f"jedes Los zeigt auf eine Arbeitsstufe (ist {LOS_STUFE})")
+    f, haus = geruest()
+    eg = geschoss(f, haus, "EG", 0.0)
+    lose = ("Fenster", "WDVS", "Abdichtung", "Betonarbeiten", "Heizung", "Putz")
+    teile = {n: bauteil(f, "IfcCovering", n, 0.0, eg) for n in lose}
+    planen(f, [vorgang(f"V{i}", "2027-03-01", "2027-03-05", [teile[n]], gewerk=n) for i, n in enumerate(lose)])
+    plan = filmplan(f)
+    farbe = {n: plan.farbe_im_bau((teile[n].id(), None)) for n in lose}
+    pruefe(gleich(farbe["Fenster"], linear(FARBE["Fassade und Fenster"])), "Los „Fenster“: die Farbe von Fassade und Fenster")
+    pruefe(gleich(farbe["WDVS"], linear(FARBE["WDVS / Außenputz"])), "Los „WDVS“: die Farbe von WDVS / Außenputz")
+    pruefe(gleich(farbe["Abdichtung"], linear(FARBE["Abdichtung (Bauwerk)"])), "Los „Abdichtung“: die Farbe von Abdichtung (Bauwerk)")
+    pruefe(all(farbe[n] is None for n in ("Betonarbeiten", "Heizung", "Putz")),
+           f"Lose mehrerer Arbeitsstufen bleiben grün (ist {[farbe[n] for n in ('Betonarbeiten', 'Heizung', 'Putz')]})")
+    namen = [n for n, _ in plan.legende()]
+    pruefe(namen == ["Abdichtung (Bauwerk)", "Fassade und Fenster", "WDVS / Außenputz"],
+           f"Legende: die Arbeitsstufen, in Arbeitsreihenfolge (ist {namen})")
 
 
 # --- Schnitt, Geschossschnitt, Geschoss-Daten ----------------------------------------------
@@ -503,6 +566,8 @@ def main():
     test_wachsen_stueck()
     test_farbe()
     test_farbe_eigen()
+    test_farbe_lose()
+    test_farbschluessel()
     test_schnitt()
     test_geschoss()
     test_ausschnitt()

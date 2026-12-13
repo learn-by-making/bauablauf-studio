@@ -10,6 +10,8 @@ gewerke.js       the work steps and trades: name, group, predecessors, trade col
                  17 trades. Generated from bauablauf/gewerke.py by scripts/gewerke_js.py, never edited by hand
 taktmatrix.js    the takt plan without a DOM: takt areas in the line-of-balance chart's order, per area and
                  week the tasks at work with their share of the week
+linientreffer.js whether a click hits a cut line in the drawing view: px from the pointer to each drawn
+                 stroke; a stroke with one end behind the eye is cut at the near plane and still hit
 gewerkfarben.js  the one place for the colour of a work step: the project's own colour, else the one of
                  gewerke.js, else a fallback colour no other trade of the plan has (plan.farben)
 engine.js        scheduling: model analysis → work packages (by trade, or with the analysis' catalogue by work
@@ -204,7 +206,9 @@ automatically and reported through `fehler`.
   sets the facts aside as a Gliederung switch does (`zustand.ablage.eigen`), undoable.
 - **Trade colours** (the one place for "colour of this step"): `farbeVon(name)` (also a name with the suffix
   „(…)“ of a Vergabeeinheit; a name the plan does not have: a work step's standard colour, its own colour, else the
-  neutral grey `OHNE_FARBE`), `gewerkfarben()` → `[{ name, farbe, standard, eigen }]` (every trade of the plan; `farbe`
+  neutral grey `OHNE_FARBE`), `gewerkfarben()` → `[{ name, farbe, standard, eigen }]` (every trade the plan colours, in its order, minus the names that
+  come only from additional tasks of the sketch such as „Baustelle“; in an own schedule every task counts; a name with an own
+  colour is always listed, so it can be changed and reset; `farbe`
   applies, `standard` is what a reset gives now), `eigeneGewerkfarben` (how many are stored, shown or not),
   `setzeGewerkfarbe(name, "#rrggbb" | null)` (`null` or the standard colour = back to it), `gewerkfarbenZuruecksetzen()`;
   each change one undo step. Kept in `zustand.gewerkfarben` (an optional field: a file without it opens as before),
@@ -228,7 +232,7 @@ automatically and reported through `fehler`.
   dismantling) and Gerüst abbauen (after the façade cladding, else the windows), Inbetriebnahme und Einregulierung
   TGA (15 working days, `nach:Haustechnik Endmontage`), Endreinigung, Restarbeiten und Mängelbeseitigung (15 working
   days) and Abnahme und Übergabe (the three at the end, chained in this order). A model without a façade gets no
-  scaffold. A project file stores its own list: one saved before T7 keeps its six entries, without the commissioning
+  scaffold. A project file stores its own list: an older one with six entries keeps them, without the commissioning
   and the defects (`zusatzZuruecksetzen()` brings the default). Anchors: `start`, `ende`, `vor:<Gewerk>[,…]`,
   `nach:<Gewerk>[,…]`, `mit:<Gewerk>[,…]` (alongside that trade; its length follows the plan, `dauer` is the lag
   after its top storey; an entry that opens a `zwischen` span is left out when the span's end is not in the
@@ -264,10 +268,21 @@ automatically and reported through `fehler`.
   (";", UTF-8 BOM). `kontext = { nummer, nachNummer }` maps the table's row numbers (for
   predecessors); without it the ID number counts (V012 → 12).
 - **Rules, conflicts, crew load:** `regeln()` → `{ regeln: { gewerk: [{ vor, typ, abstand,
-  einheit: "AT"|"KT" }] }, geaendert }`, `setzeRegel(gewerk, liste|null)`, `regelnZuruecksetzen()`. The defaults are
+  einheit: "AT"|"KT", darueber? }] }, geaendert }`, `setzeRegel(gewerk, liste|null)`, `regelnZuruecksetzen()`. The defaults are
   finish-start without lag, except the drying gaps of `STANDARD_ABSTAENDE` (`engine.js`): Estrich → Fliesen and →
   Betonwerkstein + 28 KT, → Unterdecken + 7 KT, → Bodenbelag + 42 KT, Innenputz → Maler + 14 KT; they are not in
-  `geaendert`, and a step's own rules replace its whole list. In the sketch the lift (work step Aufzug) also waits for
+  `geaendert`, and a step's own rules replace its whole list. `darueber: n` (Geschosse darüber) puts the predecessor
+  n storeys above in the same section, at most on the highest storey of the section that has it; missing = the same
+  spot. Default (`DARUEBER`, from the work steps' field `darueber`): Fassade und Fenster → Rohbau Decken 2 storeys
+  above, besides the slab of its own storey. Where a rule with `darueber` finds nothing above (the top storey, a section with
+  nothing above, the fallback through a missing step, e.g. no window in a basement), a same-spot rule of the step for the
+  same predecessor applies alone; only without one does it act on the spot, with its own type and lag; where it is
+  found above it is another task and both links stay. Independent of the order; without `darueber` exactly as 0.2.0.
+  By cost group the package waits for the packages that hold the same slab (ceiling part on that storey, floor part on
+  the one above), the whole package (it may hold the roof slab too); at `kgEbene: 2` the windows share the walls'
+  package and the rule has no effect. `regelnVon` makes equal rules one (the first); `setzeRegel` refuses a change that
+  adds a rule with the same predecessor and storeys above as another, never one that only keeps doubles a file has. A project
+  file whose own rules for a step have no `darueber` keeps them. In the sketch the lift (work step Aufzug) also waits for
   the sealed roof of every section of its building, and every Gründung for all the Erdarbeiten of its building;
   `konflikte` (`{ art: "ort"|"abstand"|"kolonne", schwere, vorgaenge, von, bis, … }`),
   `auslastung` (`{ wochen, gewerke: [{ gewerk, kolonnen, werte }], spitze, gleichmass }`).
@@ -351,7 +366,7 @@ One way from a project to the plan, for the core and for `app/cli.mjs` alike:
 ```
 
 New in `/2`, inside `zustand`: `ist` (per task `{ anfang, ende, rest, prozent }`), `istElemente`
-(per GlobalId `{ anfang, ende }`; since T6 also per piece of a slab split by section, key `"<GlobalId>|<Bauabschnitt>"`,
+(per GlobalId `{ anfang, ende }`; also per piece of a slab split by section, key `"<GlobalId>|<Bauabschnitt>"`,
 e.g. `"0AAdHeVd9F6whVmPgHUMfR|Bürohaus Kastanienhof BA1"` — older files have only plain GlobalIds), `statusdatum`, `basisplaene` (`[{ name, datum, vorgaenge:
 { key: { start, ende, dauer } } }]`) with `basisAktiv`, `felder` and `feldwerte` (own columns),
 `regeln`, `preise` (`{ positionen: {OZ: EP}, gewerk: {"Gewerk|Einheit": EP}, kg: {"KG|Einheit": EP} }`),
@@ -368,7 +383,10 @@ the own schedule while the sketch is in use, or of the sketch's Gliederung under
 `/2` and `/1` files open as the sketch (`quelle: "skizze"`).
 `auswertung` is derived and not read back (for `scripts/tabellen.py`). `zwischenstand` (optional, outside `zustand`, no
 new version): the last number of a Zwischenstand (a numbered copy of this file); written once one was saved, a file
-without it counts from 01.
+without it counts from 01. The browser keeps the last number per working file's name (`zwischenstaende` in the
+local storage; an old single number belongs to the working file of then); opening a file keeps the larger of its number
+and the one remembered for its name (`nummerBeimOeffnen`, `nummernLesen` in `app/zwischenstand.js`). Another browser or a
+cleared storage knows only the file's number.
 `planweg.projektSchreiben` writes the file and `planweg.projektLesen` reads it, for the core and
 for `cli.mjs --projekt=`.
 
@@ -462,7 +480,7 @@ A reader finds the object by its `format`, at the top level or under `kosten` or
 | `vollstaendigkeit` | how complete the prices are: `linien`, `linienMitPreis`, `elemente`, `elementeOhnePreis`, `mengenOhnePreis: [{ einheit, menge }]`, `quellen: { lvstudio: 12, ifc: 25, ohne: 3 }` |
 | `positionen` | one row per cost line (below) |
 | `vorgaenge` | per task: `schluessel`, `id`, `name`, `gewerk`, `abschnitt`, `geschoss`, `start`, `ende`, `wert`, `pv`, `ev`, `ac`, `abwTermin`, `abwKosten`, `ohnePreis` (elements without a price) |
-| `lose`, `gewerke`, `kg`, `vergabe` | per Los (`gruppe` = "1 LV 1 Rohbauarbeiten", "—" for lines outside any position), per trade, per cost group, per Vergabeeinheit (added in T2b; `"—"` without a catalogue): `gruppe`, `wert`, `pv`, `ev`, `ac`, `abwTermin`, `abwKosten`, `ohnePreis`; `lose` also `los` and, if LV-Studio's lv.json named one, `auftragnehmer` and `auftragDatum` |
+| `lose`, `gewerke`, `kg`, `vergabe` | per Los (`gruppe` = "1 LV 1 Rohbauarbeiten", "—" for lines outside any position), per trade, per cost group, per Vergabeeinheit (`"—"` without a catalogue): `gruppe`, `wert`, `pv`, `ev`, `ac`, `abwTermin`, `abwKosten`, `ohnePreis`; `lose` also `los` and, if LV-Studio's lv.json named one, `auftragnehmer` and `auftragDatum` |
 | `wochen` | the cash flow per week (below) |
 | `leistungsmeldung` | the performance report per LV position (below) |
 | `tabellen` | the columns of the eight CSV tables: per table `datei` and `spalten: [{ schluessel, titel: { de, en }, art }]`, `art` t text, d date, m money, q quantity, p percent, r ratio; `scripts/tabellen.py` reads them and only formats |
@@ -545,7 +563,7 @@ format; the CSV is for people and Excel.
 ## Exchange with LV-Studio
 
 Only through files with a format name; neither program reads the other's code. LV-Studio's side:
-`lv-studio-v2/docs/bauablauf-4d-anschluss.md` (§ "Soll-Ist und Kosten") and `docs/lv-json.md`.
+`docs/bauablauf-4d-anschluss.md` of its repository (§ "Soll-Ist und Kosten") and `docs/lv-json.md`.
 Both LV-Studio formats are read by `app/formate/lvstudio.js` (`lvStudioLesen`,
 `fruehesterBeginnLesen`), for the app and for `cli.mjs --fruehester=` alike.
 
@@ -614,7 +632,7 @@ The baseline is the one chosen in the toolbar (*Basisplan*); `app/cli.mjs --proj
 chosen one of the project file.
 
 `node app/cli.mjs analyse.json plan.json --projekt=datei.bauablauf.json` plans from such a file
-(`bauablauf-projekt/1`, `/2` or `/3`) and writes the same `bauablauf-plan/1` as *Plan exportieren*,
+(`bauablauf-projekt/1`, `/2` or `/3`) and writes the same `bauablauf-plan/1` as the button *Plan + Kosten (JSON)*,
 `kosten` included (cut-off: the status date, else the end); both go through `app/planweg.js`.
 
 ## Texts and languages
@@ -646,6 +664,9 @@ colours, corners, shadows, outlines, the font family and capitals (an allow-list
 list of changes it must catch) and keeps Bauablauf-Studio's own tokens (`--s1`…`--s6`, `--balken`,
 `--ist-*`, `--viewer`, `--status`, `--akzent-daten` …) and the trade colours the same in every skin;
 `--accent` styles only the interface (focus, active markers, buttons), data graphics read `--akzent-daten`
-and `--status`. The browser check compares the computed own tokens, the boxes of the frame, rails, windows
+and `--status`; red (critical) task names on a selected row `--warn-auf-auswahl` (by day
+`--warn`, at night lighter, readable on every skin's selection; the test measures 4.5 and keeps the selection as distinct
+from window, head and title row as it was); the cut lines of the drawing view `--schnittlinie` (one value by day and at night, far from the six
+section colours and the picked line's red; the test measures the colour distance). The browser check compares the computed own tokens, the boxes of the frame, rails, windows
 and rows, and which controls can be reached with Standard. A new skin: a name in `SKINS` and `SKIN_NAMEN`
 (`bausteine.js`), two token blocks, and its shape rules.

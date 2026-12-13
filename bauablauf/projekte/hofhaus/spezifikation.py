@@ -3,8 +3,8 @@
 The one source of numbers for every module of this demo: grid, storeys, rooms, façade
 elements, doors, precast structure, built-in furniture, acoustic panels, escape routes and
 the element catalogue (Vergabeeinheit after VOB/C, elements, cost groups after DIN 276:2018-12,
-unit). Agreed at gate 1 on 2026-11-25, with all assumptions and the corrected escape
-routes (taken from ``gebaeude.py`` of the gate 1 folder; the drawing code stayed there).
+unit). Agreed on 2026-11-25, with all assumptions and the corrected escape
+routes.
 Change a number here, never in a module.
 
 A square ring of 43,20 × 43,20 m on the axes around a courtyard, a basement under the whole
@@ -19,7 +19,7 @@ south façade), z above the finished floor of the ground floor.
 Storeys are addressed by their index in GESCHOSSE (0 = UG, 1 = EG, 2 = 1OG, 3 = 2OG).
 
 Values the plan of 2026-11-25 did not give are the assumptions of wave W1b, marked ANNAHME;
-they were accepted at gate 1. Still open: the two switches GRUENDACH_DACH and
+they were accepted. Still open: the two switches GRUENDACH_DACH and
 SONNENSCHUTZ_HOF.
 """
 from __future__ import annotations
@@ -28,9 +28,9 @@ import heapq
 import math
 import re
 
-NAME = "Bürohaus Kastanienhof"                # chosen at gate 1 (working name "Hofhaus")
+NAME = "Bürohaus Kastanienhof"                # the chosen name (working name "Hofhaus")
 
-# ---------------------------------------------------------------- still open (gate 1)
+# ---------------------------------------------------------------- still open
 GRUENDACH_DACH = False                        # extensive greening of the main roof (GRUEN_EXTENSIV on DACHAUFBAU)
 SONNENSCHUTZ_HOF = False                      # sun protection on the courtyard façades too (only outside if False)
 
@@ -59,8 +59,8 @@ STUETZE = 0.40                                # ANNAHME: precast columns 40 × 4
 WAND_KERN = 0.25                              # ANNAHME: cast-in-place core walls
 TREPPE_AUFTRITT = 0.29
 
-# ---------------------------------------------------------------- sizes read from the gate 1 section (schnitt())
-# Not stated as numbers in the plan, but drawn so at gate 1; the builder takes them from here.
+# ---------------------------------------------------------------- sizes read from the agreed section (schnitt())
+# Not stated as numbers in the plan, but drawn so in the agreed section; the builder takes them from here.
 # Offsets in m outward from the façade axis line (outer façades: away from the building, courtyard: into the yard).
 FASSADE_GLAS = (0.15, 0.25)                   # zone of the curtain wall element (frame and glass)
 FASSADE_BAND = (0.25, 0.45)                   # precast parapet band in front of slab edge and parapet (FA, FS)
@@ -189,7 +189,7 @@ def ecke_kern(g: int, nr: int):
     else:
         klein = raum("Kopieren" if nr == 1 else "Archiv", AX[1], AX[2], 0, AX[1], tuer="T2", seite="N")
     r = [raum("Lager" if ug else "Büro 3P", 0, AX[1], 0, AX[2], seite="O", **k), klein,
-         # gate 1 correction (2026-11-25): the stair takes the half of the core towards the middle of the wing
+         # correction (2026-11-25): the stair takes the half of the core towards the middle of the wing
          # and its door the end of that half, so the far corner offices stay within the escape distance
          raum(f"Treppenhaus {nr}", AX[3] - MODUL, AX[3], AX[2], AX[3], "BWS", "ROH", "T30", seite="S", lage="hi")]
     if nr == 1:
@@ -213,7 +213,7 @@ def ecke_wc(g: int, nr: int):
     else:
         w = dict(belag="FLI", decke="GK", tuer="T2", seite="S")
         xm, yv = AX[6] + MODUL, AX[2] + 2.0
-        # gate 1 correction: the corner office lies along the street with its door at the west end; the tea
+        # correction: the corner office lies along the street with its door at the west end; the tea
         # kitchen takes the bay beside the corridor turn; in the EG the north-west one is an exit to the outside
         if g == 1 and nr == 2:
             klein = raum("Ausgang Nordwest", AX[8], L, AX[1], AX[2], "BWS", "MF", "RS", seite="W")
@@ -521,7 +521,7 @@ def unter_hof(r) -> bool:
 
 def decke_uk(g: int, r=None) -> float:
     """Underside of the slab above storey g (absolute z): the next storey's FFB minus AUFBAU and DECKE; over the
-    2. OG the roof slab, whose top lies AUFBAU below OK_DACH_FERTIG (as the gate 1 section draws it);
+    2. OG the roof slab, whose top lies AUFBAU below OK_DACH_FERTIG (as the agreed section draws it);
     over a basement room under the courtyard the courtyard slab (HOF_OK − HOF_AUFBAU − HOF_DECKE)."""
     if g == 0 and r is not None and unter_hof(r):
         return round(HOF_OK - HOF_AUFBAU - HOF_DECKE, 3)

@@ -100,14 +100,15 @@ def seite(analyse: dict) -> str:
                          f"<td class='n'>{m}</td></tr>")
     teile.append("</table>")
 
-    teile.append("<h2>Arbeitsstufen und Vorgänger</h2><p class='klein'>Vorgänger auf demselben Abschnitt und Geschoss. "
+    teile.append("<h2>Arbeitsstufen und Vorgänger</h2><p class='klein'>Vorgänger auf demselben Abschnitt und Geschoss; "
+                 "„n Geschosse darüber“: im selben Abschnitt n Geschosse höher, höchstens im obersten, das ihn hat. "
                  "Die 17 Gewerke von heute bleiben Stufen mit ihren Vorgängern; neue Stufen und jeder neue Vorgänger "
                  "sind Annahmen.</p><table><tr><th>#</th><th>Arbeitsstufe</th><th>Vorgänger</th><th class='n'>Bauteile</th></tr>")
     je_stufe = Counter(katalog.ART[el["art"]]["stufe"] for el in mit_art if el["art"] in katalog.ART)
     for i, s in enumerate(katalog.stufen_json(), 1):
         marke = (" <span class='neu'>neu</span>" if s.get("neu") else "") + \
                 (" <span class='annahme'>ANNAHME</span>" if s["name"] in a_stufen else "")
-        teile.append(f"<tr><td class='n'>{i}</td><td>{e(s['name'])}{marke}</td><td>{e(', '.join(s['nach']) or '–')}</td>"
+        teile.append(f"<tr><td class='n'>{i}</td><td>{e(s['name'])}{marke}</td><td>{e(', '.join(s['nach'] + [f'{v} ({n} Geschosse darüber)' for v, n in s.get('darueber', {}).items()]) or '–')}</td>"
                      f"<td class='n'>{je_stufe[s['name']] or ''}</td></tr>")
     teile.append("</table>")
 
