@@ -14,10 +14,10 @@ Balkenplan verbunden ist. Es besteht aus drei Teilen:
   Doppelklick, läuft offline und schickt nichts ins Netz.
 - **Blender-Add-on** (für Bonsai-Nutzer): dieselben Schritte als Knöpfe in Blender, dazu 4D-Filme.
 
-0.2.1 ist ein Korrektur-Release: Fenster und Fassade eines Geschosses warten jetzt auf den
-Rohbau darüber, und die neuen Arbeitsstufen gehören zur richtigen Gruppe. Dazu ist das Zeichnen
-von Bauabschnitten aufgeräumt, der Film in Gewerkfarbe zeigt die Farben sauber, Zwischenstände
-bekommen keine doppelten Nummern mehr, und vier Stellen in den Skins sind besser lesbar.
+0.2.1 ist ein Korrektur-Release: die neuen Arbeitsstufen gehören zur richtigen Gruppe, das
+Zeichnen von Bauabschnitten ist aufgeräumt, der Film in Gewerkfarbe zeigt die Farben sauber,
+Zwischenstände bekommen keine doppelten Nummern mehr, und vier Stellen in den Skins sind besser
+lesbar.
 Installation und erste Schritte: `ANLEITUNG.md`.
 
 ## Haftungshinweis
@@ -38,7 +38,7 @@ Vorschriften etwas anderes bestimmen. Der volle Wortlaut steht in `ANLEITUNG.md`
 | `Bauablauf-Studio_Buerohaus_Ziegelhof.html` | die volle Demo-App mit dem Bürohaus Ziegelhof, offline per Doppelklick |
 | `Buerohaus_Ziegelhof_Stand_Monat_4.bauablauf.json` | Projektdatei dazu: Terminplan aus dem Modell, Basisplan, Ist-Daten und Abschläge bis 25.06.2027 |
 | `Buerohaus_Ziegelhof.ifc` | das Modell des Ziegelhofs (IFC4), zum Ausprobieren im Add-on |
-| `Buerohaus_Kastanienhof_4D_Collage.mp4` | Beispielfilm Bürohaus Kastanienhof: ganzes Gebäude, Schnittmodell und jedes Geschoss, 1920 × 1080, 66 s (derselbe Film wie in 0.1.0; er zeigt noch die frühere Fensterfolge) |
+| `Buerohaus_Kastanienhof_4D_Collage.mp4` | Beispielfilm Bürohaus Kastanienhof: ganzes Gebäude, Schnittmodell und jedes Geschoss, 1920 × 1080, 66 s (derselbe Film wie in 0.1.0) |
 | `Bauablauf-Studio_Kastanienhof_Titelbild.png` | Titelbild: Kastanienhof in der App, Skin Standard |
 | `Bauablauf-Studio_Ziegelhof_Arbeitsflaeche.png` | Bildschirmfoto der Ziegelhof-App, Skin Standard |
 | `Bauablauf-Studio_Skins.png` | die vier Skins nebeneinander |
@@ -89,15 +89,6 @@ Modellen (siehe `README.md`).
   Setzt das Projekt eine eigene Farbe für die Stufe, nimmt der Film diese.
 
 **Terminplan-Logik**
-- **Fenster kommen nicht mehr zu früh.** „Fassade und Fenster“ eines Geschosses beginnt erst, wenn
-  im selben Bauabschnitt die Decke zwei Geschosse darüber steht; in den obersten Geschossen, wenn
-  die oberste Decke (Dachdecke) steht. Geschosse ohne Fenster, etwa Untergeschosse, planen wie bisher.
-- Die Regel steht in der Station Takt unter *Gewerkefolge (Regeln)*: unter dem Vorgänger
-  („Rohbau Decken · 2 Geschosse darüber“) und in der neuen Spalte „Darüber“. Sie lässt sich ändern
-  und löschen wie jede Regel und mit „+ Regel“ (Feld „Darüber“) wieder anlegen. Eine Regel, die es
-  schon gibt, lehnt die App mit einer Meldung ab.
-- Folgt über einem Geschoss keine Decke mehr, gilt dort die normale Regel für dasselbe Geschoss,
-  sofern die Arbeitsstufe eine für denselben Vorgänger hat.
 - Die neuen Arbeitsstufen gehören zur Gruppe ihrer Arbeit: Dachabdichtung, Dachbegrünung und
   Klempner zur Hülle, Innenputz zum Innenausbau, Aufzug zur TGA. Farbe „Gruppe“, die
   Gruppenüberschriften bei Kolonnen und Leistungswerten und die Konfliktprüfung folgen. Kein Datum
@@ -130,44 +121,15 @@ Modellen (siehe `README.md`).
 
 ## Wer 0.2.0 kennt
 
-- **Fenster beginnen später.** Im ersten Bauabschnitt beginnt „Fassade und Fenster“ im Erdgeschoss
-  des Ziegelhofs am 02.07.2027 statt am 03.06.2027, im Erdgeschoss des Kastanienhofs am 02.08.2027
-  statt am 26.04.2027. Die oberen Geschosse rücken weniger weit.
-- **Die Enddaten der beiden Beispiele bleiben** in der Standardeinstellung: Ziegelhof-Skizze
-  19.05.2028, Terminplan aus dem Modell 27.07.2028, „Stand Monat 4“ mit Prognose 08.08.2028,
-  Kastanienhof 12.03.2029. Die Fassade hatte genug Puffer.
-- **In anderen Einstellungen rückt das Ende**, jedes Mal nur wegen der Fensterregel (frisch
-  analysierte Demo-Modelle, Beginn 01.03.2027):
-
-  | Modell, Einstellung | 0.2.0 | 0.2.1 |
-  |---|---|---|
-  | Ziegelhof, nach Kostengruppe | 06.03.2028 | 06.04.2028 |
-  | Ziegelhof, nach Kostengruppe, abschnittsweise | 28.02.2028 | 29.03.2028 |
-  | Kastanienhof, nach Vergabeeinheit, abschnittsweise | 27.12.2028 | 03.01.2029 |
-  | Kastanienhof, nach Kostengruppe, abschnittsweise | 25.01.2029 | 07.02.2029 |
-  | Eichenhain, nach Kostengruppe (auch abschnittsweise) | 15.03.2028 | 24.04.2028 |
-  | Bürohaus Kanalbogen, nach Kostengruppe | 06.06.2029 | 23.08.2029 |
-  | Bürohaus Kanalbogen, nach Kostengruppe, abschnittsweise | 03.05.2029 | 05.06.2029 |
-  | Praxishaus, nach Kostengruppe (auch abschnittsweise) | 17.11.2027 | 04.01.2028 |
-  | Werkhof, nach Gewerk (auch abschnittsweise) | 18.05.2027 | 19.05.2027 |
-
-  Alle anderen Kombinationen aus Gliederung (Vergabeeinheit, Gewerk, Kostengruppe dreistellig
-  und zweistellig) und Reihenfolge enden wie in 0.2.0.
 - **Gruppen:** Farbe „Gruppe“ zeigt Dachabdichtung, Dachbegrünung, Klempner, Innenputz und Aufzug
   in ihrer neuen Gruppe. Überschneidungen in derselben Gruppe meldet die Konfliktprüfung als
-  Hinweis, nicht als Warnung; mit den neuen Gruppen und den späteren Fenstern werden einige
-  Warnungen zu Hinweisen und einige Hinweise zu Warnungen. Die Skizze des Ziegelhofs hat 59 statt
-  64 Warnungen, die des Kastanienhofs 113 statt 116.
-- **„Gerüst vorhalten“ dauert länger**, weil die Fassade später fertig ist: Ziegelhof-Skizze
-  44 statt 23 Arbeitstage, Kastanienhof 69 statt 54. Das ändert die Kostenkurven, nicht die Enddaten.
+  Hinweis, nicht als Warnung; mit den neuen Gruppen werden einige Warnungen zu Hinweisen und
+  einige Hinweise zu Warnungen.
 - **Die Schnittlinie ist in der Zeichenansicht violett.** In der normalen 3D-Ansicht bleibt sie blau.
-- **Einstellungen › Gewerkfarben** ist in der Skizze kürzer (Ziegelhof 27 statt 33 Zeilen,
-  Kastanienhof 30 statt 36), weil die Zusatzvorgänge fehlen.
+- **Einstellungen › Gewerkfarben** ist in der Skizze kürzer, weil die Zusatzvorgänge fehlen.
 - **Zwischenstand-Nummern** merkt der Browser jetzt je Arbeitsdatei, nicht je Modell.
 - **Projektdateien aus 0.2.0** öffnet 0.2.1 wie bisher; das Format bleibt `bauablauf-projekt/3`.
-  Regeln sind je Arbeitsstufe gespeichert: eine Datei mit eigener Regel für „Fassade und Fenster“
-  behält sie, alle anderen bekommen die neue Regel. Umgekehrt öffnet 0.2.0 eine Datei aus 0.2.1
-  ohne Warnung, plant die Fenster aber nach der alten Regel und lässt die Regel über Geschosse beim
+  Umgekehrt öffnet 0.2.0 eine Datei aus 0.2.1 ohne Warnung, lässt aber Regeln über Geschosse beim
   Speichern weg; eine so gespeicherte Datei lässt sich in 0.2.1 weiter bearbeiten.
 
 ## Was funktioniert
@@ -180,7 +142,7 @@ Modellen (siehe `README.md`).
   Fundamente über mehreren Abschnitten werden nach Fläche auf die Abschnitte geteilt.
 - Terminplan aus dem Modell allein (Skizze): Arbeitspakete Abschnitt × Geschoss × Vergabeeinheit
   (oder Kostengruppe oder Gewerk), Dauer aus Menge, Leistungswert und Kolonnen, Arbeitsschritte
-  in fester Folge, Fenster und Fassade nach dem Rohbau zwei Geschosse darüber, Trocknungs- und
+  in fester Folge, Trocknungs- und
   Wartezeiten, Inbetriebnahme und Mängelbeseitigung als Zusatzvorgänge, Arbeitskalender mit den
   Feiertagen aller 16 Länder und Schließzeiten.
 - Oder der Terminplan, den das Modell selbst mitbringt (IfcWorkSchedule mit seinem
@@ -237,24 +199,12 @@ Dazu GAEB DA XML 3.2 (X83/X84) aus den Demo-Modellen.
   eingetragen werden.
 - **Bauablauf-Logik:** die Fassade wartet noch nicht auf das Gerüst, der Innenausbau nicht
   ausdrücklich auf das dichte Dach. Konflikte am selben Ort werden gemeldet, nicht gelöst.
-- **Fensterregel:**
-  - Der Terminplan, den das Ziegelhof-Modell selbst mitbringt (und mit ihm „Stand Monat 4“),
-    behält seine eigene, frühere Fensterregel: dort beginnen die Fenster nach den Stützen des
-    Geschosses darüber.
-  - Ein Geschoss mit Fassade (WDVS, Bekleidung), aber ohne Fenster wartet nicht auf den Rohbau
-    darüber.
-  - Nach Kostengruppe ist ein Paket ein Vorgang; die Fenster warten darum auf das ganze Paket,
-    das die Decke darüber enthält, und so unter Umständen auf eine Decke mehr. In der groben
-    Gliederung nach zweistelligen Kostengruppen, wo Fenster und Wände ein Paket teilen, wirkt die
-    Regel nicht.
 - **Gerüst:** ist als Vorgang und im LV da, hat aber keine Geometrie; die Filme zeigen es nicht.
 - **Gewerkfarben:** Zusatzvorgänge (Baustelle, Gerüst, Reinigung …) und Kostengruppen bekommen
   Ersatzfarben; eigene Farben für sie wirken in der App, aber nicht im Film. Liest ein Film den
   Terminplan aus dem IFC und heißen dessen Vorgänge nach Losen mit mehreren Arbeitsstufen (zum
   Beispiel „Betonarbeiten“), bleiben diese Vorgänge in der Grundfarbe. Laufen an einem Bauteil
   zwei Vorgänge zur selben Zeit, trennt der Film in Gewerkfarbe ihre Farben nicht sauber.
-- **Beispielfilm:** die Kastanienhof-Collage ist noch der Film aus 0.1.0 und zeigt die frühere
-  Fensterfolge (Fenster im Erdgeschoss, während darüber noch der Rohbau wächst).
 - **Zwischenstand:** ein anderer Browser, oder einer, dessen Speicher geleert wurde, kennt nur die
   Nummer in der Datei; dort kann sich eine Nummer wiederholen.
 - **Tastenkürzel:** Strg+Umschalt+S kann der Browser selbst belegen (etwa Edge). Dann:
